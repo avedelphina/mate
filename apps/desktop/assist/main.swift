@@ -59,6 +59,26 @@ if CommandLine.arguments.contains("--pdf") {
   answer(["text": pages.joined(separator: "\n\n"), "recognised": recognised])
 }
 
+// With --page N it takes the bytes of a PDF on stdin and gives page N (from 1) as a picture, so the
+// window shows a document as it is laid out and runs nothing of it.
+//   stdout  {"jpeg": base64, "pages": how many}  or  {"error": "..."}
+if let flag = CommandLine.arguments.firstIndex(of: "--page"), CommandLine.arguments.count > flag + 1,
+  let number = Int(CommandLine.arguments[flag + 1]) {
+  let bytes = FileHandle.standardInput.readDataToEndOfFile()
+  guard let document = PDFDocument(data: bytes) else { answer(["error": "This is not a PDF that can be read."]) }
+  if document.isLocked { answer(["error": "This PDF is locked."]) }
+  guard number >= 1, let page = document.page(at: number - 1) else { answer(["error": "There is no such page."]) }
+  var size = page.bounds(for: .cropBox).size
+  if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
+  // Twice the size of the page, for a sharp screen. A poster is not drawn larger than the window needs.
+  let scale = min(2, 2200 / max(size.width, size.height, 1))
+  let picture = page.thumbnail(of: CGSize(width: size.width * scale, height: size.height * scale), for: .cropBox)
+  guard let image = picture.cgImage(forProposedRect: nil, context: nil, hints: nil),
+    let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+  else { answer(["error": "This page could not be drawn."]) }
+  answer(["jpeg": jpeg.base64EncodedString(), "pages": document.pageCount])
+}
+
 let checking = CommandLine.arguments.contains("--check")
 
 switch SystemLanguageModel.default.availability {

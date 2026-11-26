@@ -5,6 +5,22 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## [Unreleased]
+
+### Added
+
+- A PDF or a Word file can be read as its pages, as it is laid out: *Pages* and *Text* in its bar.
+  A PDF needs nothing more. A Word, RTF or ODT file needs LibreOffice, which makes the pages on this
+  computer, with no network on a Mac. In a context you have not trusted, it is asked only when you press
+  *Pages* for that file. Search, selection and comments are in *Text*.
+
+### Changed
+
+- The text of a `.docx` file keeps its headings, lists, tables, bold and links, on the page, in search
+  and for agents. Footnotes and endnotes are at its end; headers and footers are left out. Word files
+  are read again once.
+- The text of a PDF or a Word file is set as a document, on a sheet.
+
 ## [0.45.0] - 2026-11-24
 
 ### Added

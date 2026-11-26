@@ -5,6 +5,9 @@
  */
 export const TWINNED = ['.pdf', '.docx', '.doc', '.rtf', '.odt', '.html', '.htm', '.webarchive', '.xlsx', '.csv', '.tsv']
 
+/** The files that can be shown as pages: a PDF as it is, the others through LibreOffice. Not HTML, which could ask the network for things. */
+export const isPaged = (path: string): boolean => /\.(pdf|docx|doc|rtf|odt)$/i.test(path)
+
 export const isTwinned = (path: string): boolean => {
   const lower = path.toLowerCase()
   return TWINNED.some((ending) => lower.endsWith(ending))

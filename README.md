@@ -287,7 +287,8 @@ small. Markdown review needs none of them:
 |---|---|
 | PDF text | `pdftotext` (Poppler) |
 | Scanned PDF OCR | Poppler's `pdftotext` and `pdftoppm`, plus Tesseract with Czech and English data |
-| DOC/DOCX, RTF, ODT and HTML | LibreOffice |
+| DOC, RTF, ODT and HTML text | LibreOffice |
+| Pages of a PDF or a Word file | Poppler (`pdfinfo`, `pdftoppm`), plus LibreOffice for Word |
 | Safari `.webarchive` | Python 3 |
 | Hermes in a private context | Bubblewrap and Python 3 |
 | Writing assist | Ollama with `qwen2.5:3b` (`ollama pull qwen2.5:3b`) |
@@ -600,8 +601,11 @@ Read [SECURITY.md](SECURITY.md) for how to report a problem.
   new project gets both files with a line each. A project's own are typed
   in the margin. The ones at the root of a context, which a project
   without its own falls back on, are written in any editor.
-- **Mate draws markdown and nothing else.** A PDF or a Word file is read
-  as its plain text, without headings, tables or pictures. A scanned page
+- **Mate draws markdown, and pictures of pages.** A PDF or a Word file is
+  read as its pages (*Pages*; Word needs LibreOffice) or as its text
+  (*Text*). A `.docx` keeps headings, lists and tables in its text; the
+  others are plain, and no text has pictures. Search, selection and
+  comments are in the text. A scanned page
   is read off its picture, in Czech and English; Slovak reads well but
   for a letter or two. A workbook is read as its tables of values: a
   date is the number Excel keeps for it, and a chart is not read. Slides,

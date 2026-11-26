@@ -121,6 +121,7 @@ import {
   setPrivate,
   setTrusted
 } from './trust'
+import { dropPages, readPage } from './pages'
 import { allowNoMore, answerAsk, attend, closeAgentsIn, compare, doors, gate, isBusy, listAllSessions, listModels, listSessions, loadSession, saveSession, pinSession, deleteSession, moveConversations, moveSessions, ownSession, pruneEmptySessions, revertChange, sendMessage, settleHeld, startSession, stopAllTurns, stopTurn, tuneSession, type Invited, type Session, whenIdle, working } from './sessions'
 
 // The name in the menu bar, and of the folder the app keeps its own data in. Run from a checkout it
@@ -806,6 +807,9 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('file:read', (event, relative: string) => readContextFile(requireContext(event), relative))
+
+  // A page of a PDF or a Word file, as a picture.
+  ipcMain.handle('page:read', (event, relative: string, number: number) => readPage(requireContext(event), String(relative), Number(number), assistHelper))
 
   // A markdown image is read by main, so the window never gets filesystem access. The path guard and size/type limits apply here.
   ipcMain.handle('picture:read', (event, relative: string) => readPicture(requireContext(event), String(relative)))
@@ -1920,6 +1924,8 @@ app.whenReady().then(() => {
 // waits for the agents. The app stays, since what an agent changes is checked from here.
 let leaving = false
 let finishing = false
+
+app.on('will-quit', dropPages)
 
 app.on('before-quit', (event) => {
   if (!leaving && working() > 0) {

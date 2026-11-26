@@ -3,7 +3,7 @@ import { inflateRawSync } from 'node:zlib'
 /**
  * A Word file (.docx) as markdown, with no program and no agent: it is a zip of XML that says which
  * paragraphs are headings, which are list items, and where the tables and the bold are. Pictures,
- * footnotes, headers and footers are left out. The file is the reader's own, and still read as
+ * headers and footers are left out. Footnotes come at the end. The file is the reader's own, and still read as
  * something that may be hostile: a size is capped before anything is unpacked, and nothing in it is run.
  */
 
@@ -209,7 +209,7 @@ const literal = (text: string): string => text.replace(/^(#{1,6}\s|[-+*>]\s|\d+[
 
 /** The text of a Word file, as markdown. */
 export function docxToMarkdown(file: Buffer): string {
-  const parts = unzip(file, ['word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels'])
+  const parts = unzip(file, ['word/document.xml', 'word/styles.xml', 'word/numbering.xml', 'word/_rels/document.xml.rels', 'word/footnotes.xml', 'word/endnotes.xml'])
   const document = parts.get('word/document.xml')
   if (!document) throw new Error('That is not a Word document: it has no text part.')
   const text = (name: string) => parts.get(name)?.toString('utf8')
@@ -277,6 +277,12 @@ export function docxToMarkdown(file: Buffer): string {
     }
   }
   body(child(parse(document.toString('utf8')), 'w:document') ?? { name: '', attrs: {}, children: [], text: '' })
+
+  // What is said under the page or after the document is part of what it says: search and agents read it.
+  for (const [part, root, each] of [['word/footnotes.xml', 'w:footnotes', 'w:footnote'], ['word/endnotes.xml', 'w:endnotes', 'w:endnote']]) {
+    const notes = child(parse(text(part) ?? ''), root)
+    for (const note of notes ? kids(notes, each) : []) body(note)
+  }
 
   // Items of one list sit together. Everything else is a paragraph of its own.
   return blocks.map((each, at) => (at > 0 && each.kind.startsWith('item') && blocks[at - 1].kind === each.kind ? `\n${each.line}` : `\n\n${each.line}`)).join('').trim() + '\n'

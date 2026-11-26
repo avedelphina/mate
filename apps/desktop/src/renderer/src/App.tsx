@@ -11,7 +11,8 @@ import { reviewableMarkdown } from '../../shared/reviewable'
 import type { RecordRow } from '../../shared/records'
 import { statusOf } from '../../shared/status'
 import { tagPaths, tagsOf } from '../../shared/tags'
-import { isTwinned } from '../../shared/twin'
+import { isPaged, isTwinned } from '../../shared/twin'
+import { Pages } from './Pages'
 import type { AssistState, DocumentView, FileView, Hit, Kind, Opened, Ran, Review } from './env'
 import { History } from './History'
 import { PullRequests } from './Pull'
@@ -194,6 +195,10 @@ export function App() {
   // A file that is not a draft, opened from the tree or from a search. It takes the page, and cannot
   // be commented. The project that is open stays open beside it.
   const [reading, setReading] = useState<FileView | null>(null)
+  // A PDF or a Word file is read as its pages or as its text. The last choice is kept.
+  const [paged, setPaged] = useState(() => localStorage.getItem('mate.pages') === '1')
+  // A Word file of a context that is not trusted goes to LibreOffice only on a press for that file.
+  const [askedPages, setAskedPages] = useState<string | null>(null)
   // Where the search matched in the open page.
   const [found, setFound] = useState<{ start: number; end: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -1563,6 +1568,15 @@ export function App() {
     if (picked >= 0) passages.push({ id: null, tone: 'pending', start: picked, end: picked + anchor.length })
   }
   if (found) passages.push({ id: null, tone: 'found', ...found })
+  // What the search found is marked in the text, so a match is shown there.
+  const showsPages = !!reading && !found && paged && isPaged(reading.path) && (/\.pdf$/i.test(reading.path) || trustedHere || askedPages === reading.path)
+  function showAs(pages: boolean) {
+    setPaged(pages)
+    localStorage.setItem('mate.pages', pages ? '1' : '0')
+    if (!pages) return
+    setAskedPages(reading?.path ?? null)
+    setFound(null)
+  }
 
   const contextName = contextDir?.split(/[\\/]/).filter(Boolean).pop()
   // A tab whose pane file is gone falls back to the review.
@@ -2609,7 +2623,16 @@ export function App() {
             </span>
           )}
           {!onPage && reading && tagChips(shownTags)}
-          {!onPage && reading?.twin && <span className="meta aside">Its text, as Mate took it out</span>}
+          {!onPage && reading?.twin && !showsPages && <span className="meta aside">Its text, as Mate took it out</span>}
+          {!onPage && reading && isPaged(reading.path) && (
+            <span className="tabs view-as" role="group" aria-label="Show as">
+              {[true, false].map((pages) => (
+                <button key={String(pages)} className={`quiet ${showsPages === pages ? 'active' : ''}`} aria-pressed={showsPages === pages} onClick={() => showAs(pages)}>
+                  {pages ? 'Pages' : 'Text'}
+                </button>
+              ))}
+            </span>
+          )}
           {!onPage && reading?.twin && (
             <span className="acts">
               <button className="quiet" title="The file itself, in the file manager" onClick={() => void window.mate.revealFile(reading.path)}>
@@ -2811,8 +2834,10 @@ export function App() {
               {steerPage.error && <p className="error" role="alert">{steerPage.error}</p>}
               <Editor label={`The text of ${reading.path}`} value={steerPage.typing} onChange={steerPage.change} />
             </>
+          ) : reading && showsPages ? (
+            <Pages key={reading.path} path={reading.path} />
           ) : reading ? (
-            <div className="page prose">
+            <div className={`page prose ${reading.twin ? 'twin' : ''}`}>
               {reading.twin && !reading.text.trim() && <p className="meta">Mate found no text in this file. It may be locked, or hold pictures with no words in them.</p>}
               <Boundary what="This file" of={reading.text}>
                 <Rendered text={reading.text} passages={passages} refs={refsHere} onRef={openFile} wiki={wikiHere(reading.path)} image={loadImage} />

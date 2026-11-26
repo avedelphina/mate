@@ -287,6 +287,19 @@ button.tool { display: inline-flex; align-items: center; justify-content: center
 .tr { display: table-row; }
 .td { display: table-cell; padding: 5px 12px; border: 1px solid var(--line); }
 .th .td { background: var(--rail); font-weight: 600; }
+/* The text taken out of a PDF or a Word file reads as a printed document does: a sheet, closer paragraphs, ruled headings. */
+.page.prose.twin { margin-top: 20px; margin-bottom: 48px; padding: 44px 56px 56px; border-radius: 6px; background: var(--card); box-shadow: var(--lift); line-height: 1.6; }
+.prose.twin p, .prose.twin ul, .prose.twin ol { margin-bottom: 0.75em; }
+.prose.twin h1 { padding-bottom: 0.35em; border-bottom: 1px solid var(--line); }
+.prose.twin h2 { margin-top: 1.8em; padding-bottom: 0.25em; border-bottom: 1px solid var(--line); }
+.prose.twin .table { width: 100%; font-size: 0.82em; }
+.prose.twin .td { vertical-align: top; }
+/* A document as its pages: pictures of paper, white in either appearance. */
+.page.sheets { text-align: center; }
+.sheet { min-height: 200px; margin-bottom: 16px; background: #fff; box-shadow: var(--lift); }
+.sheet:not(:has(img)) { aspect-ratio: 1 / 1.414; }
+.sheet img { display: block; width: 100%; }
+.bar > .tabs.view-as { flex: none; margin: 0; }
 /* With nothing on the page, a few words in its middle, and what can be done about it. */
 .empty { padding: 22vh 32px 0; text-align: center; color: var(--soft); font: 17px/1.7 var(--read); }
 .empty p { margin: 0; }

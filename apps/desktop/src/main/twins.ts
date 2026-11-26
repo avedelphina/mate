@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isTwinned, twinOf } from '../shared/twin'
+import { docxToMarkdown } from './docx'
 
 /**
  * Text twins: the text of each PDF, Word file and table of a context, taken out once and kept in
@@ -23,6 +24,8 @@ const MAX_TEXT = 2 * 1024 * 1024
 // What a twin is made with. When it changes, every twin is made again: twins made before scans
 // were read hold nothing for a scan, and their files have not changed since.
 const VERSION = '2'
+// Word files alone are made again when this is missing, so no scan is read twice for them.
+const WORD = '.docx-markdown'
 
 const run = (command: string, args: string[], input?: Buffer, seconds = 60) =>
   new Promise<string>((resolve, reject) => {
@@ -116,6 +119,12 @@ print(''.join(text.parts))
 export async function extract(file: string, helper: string): Promise<string> {
   const lower = file.toLowerCase()
   if (lower.endsWith('.xlsx')) return workbook(file)
+  // A Word file keeps its headings, lists and tables. One this cannot read goes to the system's converter.
+  if (lower.endsWith('.docx')) {
+    try {
+      return docxToMarkdown(await readFile(file))
+    } catch {}
+  }
   if (lower.endsWith('.csv') || lower.endsWith('.tsv')) return decoded(await readFile(file))
   if (process.platform === 'linux') {
     if (lower.endsWith('.pdf')) return linuxPdf(file)
@@ -274,11 +283,13 @@ export async function refreshTwins(contextDir: string, helper: string, left: (co
   const sources = await walk(contextDir)
   const marked = path.join(contextDir, '.indexes', 'text', '.version')
   const current = (await readFile(marked, 'utf8').catch(() => '')).trim() === VERSION
+  const word = path.join(contextDir, '.indexes', 'text', WORD)
+  const wordCurrent = existsSync(word)
   const due: string[] = []
   for (const relative of sources) {
     const twin = await stat(path.join(contextDir, twinOf(relative))).catch(() => null)
     const source = await stat(path.join(contextDir, relative))
-    if (source.size <= MAX_SOURCE && (!current || !twin || twin.mtimeMs < source.mtimeMs)) due.push(relative)
+    if (source.size <= MAX_SOURCE && (!current || !twin || twin.mtimeMs < source.mtimeMs || (!wordCurrent && /\.docx$/i.test(relative)))) due.push(relative)
   }
   let changed = 0
   for (const [done, relative] of due.entries()) {
@@ -303,6 +314,10 @@ export async function refreshTwins(contextDir: string, helper: string, left: (co
   if (!current) {
     await mkdir(path.dirname(marked), { recursive: true })
     await writeFile(marked, VERSION)
+  }
+  if (!wordCurrent && sources.length) {
+    await mkdir(path.dirname(word), { recursive: true })
+    await writeFile(word, '')
   }
   const wanted = new Set(sources)
   for (const relative of await twins(path.join(contextDir, '.indexes', 'text'))) {

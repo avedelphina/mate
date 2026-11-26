@@ -77,6 +77,7 @@ preload as CommonJS. Leave that as it is.
 | Making a record and building Word files with a repository's tools | `src/main/records.ts`, then `runScript` in `src/main/scripts.ts` |
 | Search by meaning: passages, vectors, the model | `src/main/meaning.ts` |
 | Which files have a text twin, and how it is made | `src/shared/twin.ts`, then `src/main/twins.ts`, and `--pdf` in `assist/main.swift` |
+| A document shown as its pages | `src/main/pages.ts`, `--page` in `assist/main.swift`, `src/renderer/src/Pages.tsx` |
 | Starting a repository, and committing | `src/main/git.ts`, and who may in `src/main/index.ts` |
 | A pull request on Gitea or GitHub: what comes in, what is sent | `src/main/forge.ts`, then `Pull.tsx` |
 | What a run button leaves open, and how it is filled | `src/shared/run.ts` |
@@ -586,6 +587,17 @@ The window reads the draft again when it gets the focus back, because the
 file may have been edited or pulled in the meantime. There is no file
 watcher.
 
+## Pages
+
+A PDF or a Word file can be read as it is laid out. `pages.ts` gives the
+window one page at a time, as a JPEG: the Swift helper draws it with PDFKit
+(`--page N`; on Linux, `pdftoppm`). Nothing of the document runs in the
+window. A Word, RTF or ODT file is first made into a PDF by LibreOffice, if
+the reader has it, under `sandbox-exec` with no network on a Mac. The PDF is
+kept in a temporary folder outside the context until Mate quits, since a
+document can pull other files of the computer into itself. HTML is not
+paged. An untrusted context's Word file goes to LibreOffice only on a press.
+
 ## Text twins
 
 Much of a context is not markdown: policies as PDF, drafts from Word. So
@@ -597,9 +609,12 @@ out once and keeps it: the *twin* of `shelf/policy.pdf` is
 - **What takes the text out.** A process of its own, and nothing leaves
   the computer. On a Mac a PDF is handed as bytes to Mate's helper, which
   asks PDFKit; a page with no text is drawn at three times its size and
-  read with Vision. Word, RTF, ODT and HTML go to `textutil`. On Linux,
+  read with Vision. A `.docx` goes through
+  `docxToMarkdown`, so it keeps its shape. RTF, ODT, HTML, and a Word
+  file that cannot, go to `textutil`. On Linux,
   `pdftotext` reads a PDF, and one without text is rendered by `pdftoppm`
-  and read by Tesseract. LibreOffice converts DOC/DOCX, RTF, ODT and HTML
+  and read by Tesseract. LibreOffice converts DOC, RTF, ODT and HTML, and a DOCX that
+  `docxToMarkdown` cannot read,
   in headless mode with an isolated temporary profile. It does so for
   every such file of every context, trusted or not, as soon as the
   context is open: a document made to break LibreOffice's parser runs

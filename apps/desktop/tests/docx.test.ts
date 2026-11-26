@@ -125,6 +125,16 @@ test('a Word file becomes markdown with its headings, lists, table, bold and lin
   assert.equal(docxToMarkdown(zip({ 'word/document.xml': document, 'word/styles.xml': styles, 'word/numbering.xml': numbering, 'word/_rels/document.xml.rels': rels }, true)), expected)
 })
 
+test('footnotes and endnotes are kept, at the end', () => {
+  const note = (root: string, each: string, words: string) => `<w:${root} ${W}><w:${each} w:type="separator" w:id="0">${p('')}</w:${each}><w:${each} w:id="1">${p('', r(words))}</w:${each}></w:${root}>`
+  const file = zip({
+    'word/document.xml': `<w:document ${W}><w:body>${p('', r('The rule.'))}</w:body></w:document>`,
+    'word/footnotes.xml': note('footnotes', 'footnote', 'Except on Sundays.'),
+    'word/endnotes.xml': note('endnotes', 'endnote', 'Agreed in May.')
+  })
+  assert.equal(docxToMarkdown(file), 'The rule.\n\nExcept on Sundays.\n\nAgreed in May.\n')
+})
+
 test('a backslash before a pipe in a table cell does not undo the escape of the pipe', () => {
   const files = { 'word/document.xml': document.replace('WinRM | HTTPS', 'a \\| b'), 'word/styles.xml': styles, 'word/numbering.xml': numbering, 'word/_rels/document.xml.rels': rels }
   assert.match(docxToMarkdown(zip(files)), /^\| a \\\\\\\| b \| 5986 \|$/m)

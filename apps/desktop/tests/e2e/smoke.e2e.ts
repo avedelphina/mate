@@ -932,6 +932,13 @@ test('in a context the reader trusts, a script of the project runs from its butt
       await app.page(`[...document.querySelectorAll('.rail .hit')].find((each) => each.textContent.includes('terms.docx')).click()`)
       await app.until(`document.querySelector('.center .bar').textContent.includes('Show the original')`, 'its text on the page')
       assert.match(await app.page<string>(`document.querySelector('.center .prose').textContent`), /Suppliers are reviewed every eighteen months/)
+      // With LibreOffice, the same file is read as it is laid out, and back as its text.
+      if (mac && existsSync('/Applications/LibreOffice.app')) {
+        await app.press('.center .view-as button', 'Pages')
+        await app.until(`document.querySelector('.center .sheet img')?.naturalWidth > 0`, 'the page of the Word file')
+        await app.press('.center .view-as button', 'Text')
+        await app.until(`!!document.querySelector('.center .prose.twin')`, 'its text again')
+      }
       // Enter asks the whole context: the question takes the page, with the passages closest in meaning, or why there are none.
       // Esc gives the page back as it was.
       await app.page(`document.querySelector('.rail .search').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
