@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import test from 'node:test'
-import { docxToMarkdown, reflow } from '../src/main/docx.ts'
+import { docxComments, docxToMarkdown, reflow } from '../src/main/docx.ts'
+import { importComment, readDocument } from '../src/shared/comments.ts'
+import { extractBeside, importComments, pullIn } from '../src/main/context.ts'
 
 /** A zip of the given parts, as Word makes one: a local header and its data for each, then the central directory. */
 function zip(parts: Record<string, string>, stored = false): Buffer {
@@ -135,6 +140,40 @@ test('footnotes and endnotes are kept, at the end', () => {
   assert.equal(docxToMarkdown(file), 'The rule.\n\nExcept on Sundays.\n\nAgreed in May.\n')
 })
 
+test('comments come with their words, authors, replies and state, and none is dropped', () => {
+  const on = (id: number, inner: string) => `<w:commentRangeStart w:id="${id}"/>${inner}<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`
+  const cell = (inner: string) => `<w:tc>${p('', inner)}</w:tc>`
+  const body = [
+    p('', r('Pay in '), r('30 days', '<w:b/>'), r('.')),
+    p('', r('Then pay in '), on(1, r('30 days')), r(' again.')),
+    `<w:tbl><w:tr>${cell(`<w:commentRangeStart w:id="3"/>${r('Term')}`)}${cell(`${r('one year')}<w:commentRangeEnd w:id="3"/>`)}</w:tr></w:tbl>`,
+    p('', on(4, ''), r('A point.'))
+  ].join('')
+  const note = (id: number, author: string, para: string, words: string) => `<w:comment w:id="${id}" w:author="${author}"><w:p w14:paraId="${para}">${r(words)}</w:p></w:comment>`
+  const file = zip({
+    'word/document.xml': `<w:document ${W}><w:body>${body}</w:body></w:document>`,
+    'word/comments.xml': `<w:comments ${W}>${note(1, 'Ann', 'A1', 'Why twice?')}${note(2, 'Bob', 'A2', 'On purpose.')}${note(3, 'Ann', 'A3', 'Across cells.')}${note(4, 'Ann', 'A4', 'Here.')}</w:comments>`,
+    'word/commentsExtended.xml': `<w15:commentsEx><w15:commentEx w15:paraId="A1" w15:done="1"/><w15:commentEx w15:paraId="A2" w15:paraIdParent="A1"/></w15:commentsEx>`
+  })
+  const markdown = docxToMarkdown(file)
+  const found = docxComments(file, markdown)
+  assert.deepEqual(found.map((each) => [each.anchor, each.author, each.resolved, each.replies.length]), [
+    ['30 days', 'Ann', true, 1],
+    ['Term | one year', 'Ann', false, 0],
+    ['A point.', 'Ann', false, 0]
+  ])
+  // The second "30 days", not the first.
+  assert.equal(found[0].from, markdown.lastIndexOf('30 days'))
+  const marked = found.reduce(importComment, markdown)
+  const { text, comments } = readDocument(marked)
+  assert.equal(text, markdown)
+  assert.deepEqual(comments.map((each) => each.start), [null, markdown.indexOf('Term'), markdown.indexOf('A point.')])
+  assert.ok(comments.every((each) => each.private))
+  // Words that are not there are kept, unanchored.
+  const lost = readDocument(importComment(markdown, { anchor: 'not here', from: null, text: 'Kept.', author: 'Ann', resolved: false, replies: [] }))
+  assert.deepEqual([lost.comments[0].text, lost.comments[0].start], ['Kept.', null])
+})
+
 test('a backslash before a pipe in a table cell does not undo the escape of the pipe', () => {
   const files = { 'word/document.xml': document.replace('WinRM | HTTPS', 'a \\| b'), 'word/styles.xml': styles, 'word/numbering.xml': numbering, 'word/_rels/document.xml.rels': rels }
   assert.match(docxToMarkdown(zip(files)), /^\| a \\\\\\\| b \| 5986 \|$/m)
@@ -158,4 +197,20 @@ test('the lines of a PDF are joined into paragraphs, and a split word is whole a
     'Collector listens on port 5986 and the subscription is kept.\n\nSecond paragraph here.\n\n- first item\n- second item\n'
   )
   assert.equal(reflow('One\r\ntwo\r\n'), 'One two\n')
+})
+
+test('comments of a file made in a dropbox wait, and go with it when it is pulled in', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mate-word-'))
+  try {
+    await mkdir(path.join(root, 'projects/a/dropbox'), { recursive: true })
+    const text = 'Pay in 30 days.\n'
+    const made = await extractBeside(root, 'a', 'dropbox/terms.docx', text)
+    await importComments(root, 'a', made, text, [{ anchor: '30 days', from: 7, text: 'Too long.', author: 'Ann', resolved: false, replies: [] }])
+    // Nothing of a comment is in the file.
+    assert.doesNotMatch(await readFile(path.join(root, 'projects/a', made), 'utf8'), /@comment/)
+    const view = await pullIn(root, 'a', `projects/a/${made}`)
+    assert.deepEqual(view.comments.map((each) => [each.text, each.author, each.private, view.text.slice(each.start!, each.start! + 7)]), [['Too long.', 'Ann', true, '30 days']])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

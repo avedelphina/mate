@@ -288,6 +288,130 @@ export function docxToMarkdown(file: Buffer): string {
   return blocks.map((each, at) => (at > 0 && each.kind.startsWith('item') && blocks[at - 1].kind === each.kind ? `\n${each.line}` : `\n\n${each.line}`)).join('').trim() + '\n'
 }
 
+/** A comment of a Word file, and where its words are in the markdown made of the file: `from` is null when they were not found. */
+export type WordComment = {
+  anchor: string
+  from: number | null
+  text: string
+  author: string
+  resolved: boolean
+  replies: { text: string; author: string }[]
+}
+
+// What the markdown adds, and what a page shows differently: left out when the two texts are set side by side.
+const MARKS = /[\s*|\\#]/g
+
+/** The markdown without what the converter put in, and where each character that is left sits in it. */
+function bare(markdown: string): { text: string; at: number[] } {
+  const skip = new Set<number>()
+  const leave = (start: number, length: number) => {
+    for (let i = start; i < start + length; i += 1) skip.add(i)
+  }
+  // List marks and the line under a table's first row.
+  for (const found of markdown.matchAll(/^[ \t]*(?:-|1\.) |^\|(?: --- \|)+$/gm)) leave(found.index, found[0].length)
+  // Of a link, only its words are in the Word file.
+  for (const found of markdown.matchAll(/\[([^\]]*)\]\([^)\s]*\)/g)) {
+    leave(found.index, 1)
+    leave(found.index + 1 + found[1].length, found[0].length - 1 - found[1].length)
+  }
+  let text = ''
+  const at: number[] = []
+  for (let i = 0; i < markdown.length; i += 1) {
+    if (skip.has(i) || markdown[i].match(MARKS)) continue
+    text += markdown[i]
+    at.push(i)
+  }
+  return { text, at }
+}
+
+/**
+ * The comments of a Word file, each with its replies and whether it is resolved, placed in `markdown`,
+ * which is what `docxToMarkdown` made of the same file. Words that occur more than once are told apart
+ * by which occurrence they are.
+ */
+export function docxComments(file: Buffer, markdown: string): WordComment[] {
+  const parts = unzip(file, ['word/document.xml', 'word/comments.xml', 'word/commentsExtended.xml'])
+  const root = (part: string, name: string) => child(parse(parts.get(part)?.toString('utf8') ?? ''), name)
+  const notes = root('word/comments.xml', 'w:comments')
+  if (!notes) return []
+
+  // The text of the document, bare, with where each comment starts and ends in it, and the paragraph it is in.
+  let text = ''
+  let paragraph = 0
+  const ranges = new Map<string, { start: number; end?: number }>()
+  const points = new Map<string, { start: number; end?: number }>()
+  const walk = (node: Node) => {
+    for (const part of node.children) {
+      const id = part.attrs['w:id']
+      if (part.name === 'w:t') text += part.text.replace(MARKS, '')
+      else if (part.name === 'w:noBreakHyphen') text += '-'
+      else if (part.name === 'w:commentRangeStart') ranges.set(id, { start: text.length })
+      else if (part.name === 'w:commentRangeEnd') {
+        const range = ranges.get(id)
+        if (range) range.end = text.length
+      } else if (part.name === 'w:commentReference') points.set(id, { start: paragraph })
+      else if (part.name !== 'w:txbxContent' && part.name !== 'mc:Fallback') {
+        if (part.name === 'w:p') paragraph = text.length
+        walk(part)
+        // A comment on a point, not on words: it quotes its paragraph.
+        if (part.name === 'w:p') for (const point of points.values()) point.end ??= text.length
+      }
+    }
+  }
+  walk(parse(parts.get('word/document.xml')?.toString('utf8') ?? ''))
+
+  const extended = new Map<string, { parent?: string; done: boolean }>()
+  for (const each of root('word/commentsExtended.xml', 'w15:commentsEx')?.children ?? []) {
+    extended.set(each.attrs['w15:paraId'], { parent: each.attrs['w15:paraIdParent'], done: each.attrs['w15:done'] === '1' })
+  }
+  const read = kids(notes, 'w:comment').map((note) => {
+    const paragraphs = kids(note, 'w:p')
+    return {
+      id: note.attrs['w:id'],
+      // Word ties a reply to its comment by the last paragraph of each.
+      key: paragraphs[paragraphs.length - 1]?.attrs['w14:paraId'] ?? '',
+      author: note.attrs['w:author'] ?? '',
+      text: paragraphs.map((each) => pieces(each, new Map()).map((piece) => piece.text).join('').trim()).filter(Boolean).join('\n')
+    }
+  })
+  const byKey = new Map(read.map((each) => [each.key, each]))
+  const rootOf = (each: (typeof read)[number]) => {
+    let top = each
+    for (let step = 0; step < read.length; step += 1) {
+      const parent = byKey.get(extended.get(top.key)?.parent ?? '')
+      if (!parent) break
+      top = parent
+    }
+    return top
+  }
+
+  const shown = bare(markdown)
+  return read
+    .filter((each) => rootOf(each) === each)
+    .map((each) => {
+      const marked = ranges.get(each.id)
+      const range = marked?.end !== undefined && marked.end > marked.start ? marked : points.get(each.id)
+      const quote = range ? text.slice(range.start, range.end) : ''
+      let found = -1
+      if (range && quote) {
+        // The same occurrence in the markdown as in the document: its first, its second, and so on.
+        let nth = 0
+        for (let i = text.indexOf(quote); i >= 0 && i < range.start; i = text.indexOf(quote, i + 1)) nth += 1
+        found = shown.text.indexOf(quote)
+        for (let i = 0; i < nth && found >= 0; i += 1) found = shown.text.indexOf(quote, found + 1)
+      }
+      const from = found < 0 ? null : shown.at[found]
+      return {
+        anchor: from === null ? quote : markdown.slice(from, shown.at[found + quote.length - 1] + 1),
+        from,
+        text: each.text,
+        author: each.author,
+        resolved: extended.get(each.key)?.done === true,
+        replies: read.filter((reply) => reply !== each && rootOf(reply) === each).map((reply) => ({ text: reply.text, author: reply.author }))
+      }
+    })
+}
+
 /**
  * The text of a PDF as paragraphs. It comes with a line break at the end of each line of the page, so
  * the lines of a paragraph are joined, a word that was split at the end of a line is whole again, and

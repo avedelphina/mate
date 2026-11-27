@@ -235,6 +235,41 @@ export function insertComment(
   return place(markdown, value, from)
 }
 
+/**
+ * A comment that came with a file from elsewhere, with its author, replies and whether it is resolved.
+ * It is the reader's private one like any new comment. One whose words are not found is kept at the end
+ * of the document, where it shows as unanchored and can be put on a passage. None is dropped.
+ */
+export function importComment(
+  markdown: string,
+  comment: { anchor: string; from: number | null; text: string; author: string; resolved: boolean; replies: Reply[] }
+): string {
+  const used = parseComments(markdown)
+    .map((each) => Number(each.id))
+    .filter((id) => Number.isInteger(id))
+  const id = String((used.length > 0 ? Math.max(...used) : 0) + 1)
+  const value: Stored = {
+    id,
+    anchor: clean(comment.anchor),
+    text: comment.text.trim(),
+    author: comment.author.trim() || 'unknown',
+    private: true,
+    ...(comment.replies.length > 0 ? { replies: comment.replies.map((reply, n) => ({ id: `${id}.${n + 1}`, ...reply })) } : {}),
+    ...(comment.resolved ? { status: 'resolved' } : {})
+  }
+  if (comment.from !== null && value.anchor) {
+    const { text } = strip(markdown)
+    // Words that occur twice on their line are quoted from the start of the line, which is once.
+    for (const start of [comment.from, text.lastIndexOf('\n', comment.from) + 1]) {
+      try {
+        return place(markdown, { ...value, anchor: clean(text.slice(start, comment.from + comment.anchor.length)) }, start)
+      } catch {}
+    }
+  }
+  const eol = eolOf(markdown)
+  return markdown + (markdown.endsWith('\n') ? '' : eol) + write(value) + eol
+}
+
 /** Add a reply to a comment's thread. The reply has the shape md-redline reads. */
 export function addReply(markdown: string, id: string, text: string, author: string): string {
   const trimmedText = text.trim()

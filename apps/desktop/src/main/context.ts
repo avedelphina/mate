@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import { cp, lstat, mkdir, open, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { combine, insertComment, parseComments, readDocument, retype, separate, type Thread } from '../shared/comments'
+import type { WordComment } from './docx'
+import { combine, importComment, insertComment, parseComments, readDocument, retype, separate, type Thread } from '../shared/comments'
 import { reviewableMarkdown } from '../shared/reviewable'
 import { statusOf } from '../shared/status'
 import { asText, placeOf, type Place } from './contextIndex'
@@ -799,6 +800,23 @@ export async function editDraft(
   return readProject(contextDir, project, file)
 }
 
+/**
+ * Give a file made from a Word file the comments of that file. `made` is the new file from the project
+ * folder, `text` what was taken out of the Word file, and `found` places each comment in it. They go to
+ * the context, as private comments do, wherever the file is: one made in a dropbox is not reviewed yet.
+ */
+export async function importComments(contextDir: string, project: string, made: string, text: string, found: WordComment[]): Promise<void> {
+  const full = await realInside(contextDir, 'projects', project, ...made.split('/'))
+  const where = commentsOf(contextDir, project, made)
+  // Comments an earlier file of this name left behind are kept.
+  const combined = combine(await readFile(full, 'utf8'), await readFile(where.side, 'utf8').catch(() => ''))
+  // Under the lines that say where it came from.
+  const start = readDocument(combined).text.indexOf(text.trim())
+  const marked = found.reduce((out, each) => importComment(out, { ...each, from: each.from === null || start < 0 ? null : start + each.from }), combined)
+  await mkdir(path.dirname(where.side), { recursive: true })
+  await replace(contextDir, where.side, where.sideRelative, separate(marked, path.basename(full), true).side)
+}
+
 export function addComment(
   contextDir: string,
   project: string,
@@ -1510,6 +1528,16 @@ export async function pullIn(contextDir: string, project: string, relative: stri
   const file = relative.split('/').pop()!
   const text = await readFile(source)
   await putDraft(contextDir, project, file, text, 'A document of that name is already in this project. The file was left in the dropbox.')
+  // Comments that waited with it go with it.
+  if (relative.startsWith(`projects/${project}/`)) {
+    const was = commentsOf(contextDir, project, relative.slice(`projects/${project}/`.length)).side
+    const home = path.relative(projectDir, path.join(draftHome(projectDir), file)).split(path.sep).join('/')
+    const now = commentsOf(contextDir, project, home).side
+    if (existsSync(was) && !existsSync(now)) {
+      await mkdir(path.dirname(now), { recursive: true })
+      await rename(was, now)
+    }
+  }
   // It has left the dropbox only once the draft is written.
   await rm(source)
   mateWrote(contextDir, relative, null)

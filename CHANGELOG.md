@@ -14,6 +14,11 @@ then, minor versions may change behaviour.
   computer, with no network on a Mac. In a context you have not trusted, it is asked only when you press
   *Pages* for that file. Search, selection and comments are in *Text*.
 
+- A document made from a Word file takes its comments along, with their authors, replies and whether
+  they are resolved, from *Save its text beside the file* and *Make a document from its text*. They are
+  your private comments until you share them. Words that occur twice are told apart, and a comment
+  whose words are not found is kept, unanchored. In a dropbox they wait until the file is pulled in.
+
 ### Changed
 
 - The text of a `.docx` file keeps its headings, lists, tables, bold and links, on the page, in search

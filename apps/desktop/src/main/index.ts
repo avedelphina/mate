@@ -16,7 +16,7 @@ import { commitContext, historyOf, inRepository, startRepository, uncommitted, v
 import { addForge, changeToCommit, commitToPull, commitToSend, forgesView, keepForgesIn, leavePull, listPulls, mergePull, mergeStyle, pullChanges, removeForge, reviewing, reviewToSend, sendReview, takePull, type Verdict } from './forge'
 import { diffLines } from '../shared/diff'
 import { forgetMeaning, meaningMissing, moveMeaning, ollamaEmbed, refreshMeaning, searchMeaning } from './meaning'
-import { docxToMarkdown, reflow } from './docx'
+import { docxComments, docxToMarkdown, reflow } from './docx'
 import { keep } from './sources'
 import { keepRecentIn, moveRecent, recentContexts, rememberContext } from './recent'
 import { extract, refreshTwins } from './twins'
@@ -57,6 +57,7 @@ import {
   describeContext,
   draftFromSource,
   extractBeside,
+  importComments,
   editDraft,
   listContextFiles,
   listShelf,
@@ -262,6 +263,12 @@ async function sourceText(contextDir: string, relative: string | null, full: str
   const text = lower.endsWith('.docx') ? docxToMarkdown(await readFile(full)) : lower.endsWith('.pdf') ? reflow(twin ?? (await extract(full, assistHelper))) : (twin ?? (await extract(full, assistHelper)))
   if (!text.trim()) throw new Error('Mate found no text in that file. It may be locked, or hold pictures with no words in them.')
   return text
+}
+
+/** The comments a Word file carries, placed in the text taken out of it. A file of another kind carries none. */
+async function sourceComments(full: string, text: string) {
+  if (!full.toLowerCase().endsWith('.docx')) return []
+  return docxComments(await readFile(full), text.trim())
 }
 
 /** The text a proposed file gives the shelf. A session file may carry any path, so it is held to the project here. */
@@ -1226,7 +1233,11 @@ app.whenReady().then(() => {
     if (!info.isFile() || !isTwinned(name)) throw new Error('Mate takes the text out of a PDF, a Word file, a page or a table. That is not one.')
     if (info.size > 200 * 1024 * 1024) throw new Error('That file is too large to take the text out of here.')
     const text = await sourceText(contextDir, relative, full)
-    return draftFromSource(contextDir, String(project), name, text, relative ? relative.slice(`projects/${String(project)}/`.length) : name)
+    const found = await sourceComments(full, text)
+    const made = await draftFromSource(contextDir, String(project), name, text, relative ? relative.slice(`projects/${String(project)}/`.length) : name)
+    if (found.length === 0) return made
+    await importComments(contextDir, String(project), `${made.draftsIn}${made.file}`, text, found)
+    return readProject(contextDir, String(project), made.file!)
   })
 
   // The same text, beside the file in the project and not in draft/: a markdown file of the same name. Only a file of this project.
@@ -1239,8 +1250,11 @@ app.whenReady().then(() => {
     const info = await stat(full)
     if (!info.isFile() || !isTwinned(name)) throw new Error('Mate takes the text out of a PDF, a Word file, a page or a table. That is not one.')
     if (info.size > 200 * 1024 * 1024) throw new Error('That file is too large to take the text out of here.')
-    const made = await extractBeside(contextDir, String(project), String(relative).slice(lead.length), await sourceText(contextDir, String(relative), full))
-    return { made, view: await readProject(contextDir, String(project), `/${made}`) }
+    const text = await sourceText(contextDir, String(relative), full)
+    const found = await sourceComments(full, text)
+    const made = await extractBeside(contextDir, String(project), String(relative).slice(lead.length), text)
+    if (found.length > 0) await importComments(contextDir, String(project), made, text, found)
+    return { made, view: await readProject(contextDir, String(project), `/${made}`), came: found.length }
   })
 
   // A document in a dropbox is pulled into the project's drafts. It leaves the dropbox.

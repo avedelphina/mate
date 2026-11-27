@@ -1870,6 +1870,7 @@ export function App() {
       setReading(null)
       setAgentOnPage(false)
       setView(made)
+      sayCame(made.comments.length)
     } catch (caught) {
       setError(reason(caught, 'Could not take the text out of that file.'))
     }
@@ -1879,15 +1880,23 @@ export function App() {
   async function extractBesideIt(source: Source) {
     if (!view || !source.inContext || !(await leaveEditor())) return
     try {
-      const { view: made } = await window.mate.extractBeside(view.project, source.inContext)
+      const { made: file, view: made, came } = await window.mate.extractBeside(view.project, source.inContext)
       settled(source)
       setError(null)
       setReading(null)
       setAgentOnPage(false)
       setView(made)
+      sayCame(came, file.startsWith('dropbox/'))
     } catch (caught) {
       setError(reason(caught, 'Could not take the text out of that file.'))
     }
+  }
+
+  /** What a Word file carried into the new file. In a dropbox nothing is reviewed, so they wait there. */
+  function sayCame(count: number, waiting = false) {
+    if (count === 0) return
+    const them = `${count} ${count === 1 ? 'comment' : 'comments'} came with it from the Word file.`
+    setNotice(`${them} ${waiting ? 'They show when you pull it into the project.' : 'They are private until you share them.'}`)
   }
 
   /** The third exit, by the agent: it takes the text out of the file and writes it as a draft, with the form it can see in it. */

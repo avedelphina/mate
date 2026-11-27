@@ -396,7 +396,7 @@ remembered.
   date. Nothing of what is in the file is read. The note is a document,
   so a search finds the file by its name, and an agent is told of it.
 - *Its text taken out, into a draft.* For a file that is not markdown,
-  such as a Word file or a PDF. *Make a draft from its text* does it with
+  such as a Word file or a PDF. *Make a document from its text* does it with
   no agent: `source:extract` in `index.ts`, for a file of the project by
   its path or one the reader chose in the dialog by its number, never a
   path the window names. A Word file goes through `docxToMarkdown` in
@@ -586,6 +586,15 @@ and a new line takes the line ending the file already uses.
 The window reads the draft again when it gets the focus back, because the
 file may have been edited or pulled in the meantime. There is no file
 watcher.
+
+## Comments of a Word file
+
+A document made from a `.docx` gets the file's comments (`docxComments` in
+`docx.ts`, `importComment` in `comments.ts`). Both texts are compared with
+the markdown's own marks and all spaces left out, and the same occurrence is
+taken: the second in Word is the second in the document. They are private
+comments. One made in a dropbox is not reviewed yet: `pullIn` takes its
+comments with it. Dates of comments are not kept.
 
 ## Pages
 

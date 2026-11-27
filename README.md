@@ -107,10 +107,11 @@ The full rules are in [docs/model.md](docs/model.md). The design is in
 - **Sources.** *Add a Source…* in the project's menu, or drop a file on the window. A markdown
   file is pulled into the drafts. A file that stays where it is gets a
   note with its path, so a search finds it. For a Word
-  file, a PDF, a page or a table, *Make a draft from its text* takes the
-  text out itself, with no agent, and writes it as a draft with where it
+  file, a PDF, a page or a table, *Make a document from its text* takes the
+  text out itself, with no agent, and writes it as a document with where it
   came from at the top. A Word file keeps its headings, lists, tables,
-  bold and links; a PDF comes as paragraphs, and a scan is read off its
+  bold and links, and a document made from it takes its comments along,
+  with authors and replies; a PDF comes as paragraphs, and a scan is read off its
   pictures. *Extract it beside the file* writes the same text as a markdown
   file of the same name next to the original, in its own folder. *Or ask the
   agent to write it* is for form Mate cannot see. A
