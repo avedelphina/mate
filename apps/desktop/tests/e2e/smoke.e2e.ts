@@ -39,7 +39,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.press('.rail .row', 'document-review')
     await app.until(`document.querySelectorAll('.projects .tree .row').length > 0`, 'the project is open')
     await app.until(`document.querySelector('.projects .tree summary .emoji')?.textContent === '📝'`, 'the picture the reader gave to the draft folder')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow', ''])
     // Every file of the project is in the tree, those in folded folders too. The draft is the one on the page. The panes are in the margin, and in the context, not in the project.
     assert.deepEqual(
       (await app.page<string[]>(names('.projects .tree .row'))).sort(),
@@ -607,7 +607,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     // Another file of the project is read on the page, and the project stays open beside it.
     await app.press('.projects .tree .row', 'intents.md')
     await app.until(`document.querySelector('.center .bar').textContent.includes('intents.md')`, 'the file on the page')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow', ''])
 
     // A pane is a tab of the margin. One that is written while the project is open is put on show.
     await app.press('.margin .tabs button', 'tasks')
@@ -651,7 +651,30 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await writeFile(path.join(context, '.mate/projects/document-review/panes/deadlines.md'), '# Deadlines\n\n- 20 October: legal\n')
     await app.page(`window.dispatchEvent(new Event('focus'))`)
     await app.until(`document.querySelector('.margin .pane h1')?.textContent.includes('Deadlines')`, 'the new pane on show')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review', 'Notes', 'Sessions', 'Chat', 'deadlines*', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review', 'Notes', 'Sessions', 'Chat', 'deadlines*', 'tasks', 'workflow', ''])
+    // A pane can be closed. It leaves the bar, its file stays, and the palette brings it back.
+    await app.page(`document.querySelector('.margin .tabs [aria-label="Close deadlines"]').click()`)
+    await app.until(`document.querySelector('.margin .tabs [aria-label="Close deadlines"]') === null`, 'the pane closed')
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow', ''])
+    assert.equal(existsSync(path.join(context, '.mate/projects/document-review/panes/deadlines.md')), true)
+    await fromPalette(app, 'deadlines')
+    await app.until(`document.querySelector('.margin .pane h1')?.textContent.includes('Deadlines')`, 'the closed pane, shown again')
+    // A pane can be started by name, and shown in a column beside the margin, with the other still in the tabs.
+    await fromPalette(app, 'New pane…')
+    await app.until(`!!document.querySelector('.margin .pane-name input')`, 'the name of the new pane asked for')
+    await app.page(`(() => {
+      const box = document.querySelector('.margin .pane-name input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Reading list')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await app.page(`document.querySelector('.margin .pane-name .primary').click()`)
+    await app.until(`document.querySelector('.margin .pane h1')?.textContent.includes('Reading list')`, 'the new pane on show')
+    assert.equal(await readFile(path.join(context, '.mate/projects/document-review/panes/Reading list.md'), 'utf8'), '# Reading list\n')
+    await fromPalette(app, 'deadlines, beside the margin')
+    await app.until(`document.querySelector('.margin-col .pane h1')?.textContent.includes('Deadlines')`, 'the pane beside the margin')
+    assert.equal(await app.page(`[...document.querySelectorAll('.margin .tabs > *')].some((each) => each.textContent === 'deadlines')`), false)
+    await app.page(`document.querySelector('.margin-col [aria-label="Close deadlines"]').click()`)
+    await app.until(`document.querySelector('.margin-col') === null`, 'the column closed')
 
     // A file Mate cannot draw has a card with what can be done with it. Its text is taken out by Mate, or by the agent when asked.
     await writeFile(path.join(project, 'dropbox/scan.pdf'), 'not a real pdf')
@@ -679,7 +702,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.press('.margin .tabs button', 'Chat')
     await app.press('.talk-move button', 'Open in the page')
     await app.until(`!!document.querySelector('.center .talk-page .invite')`, 'the conversation on the page')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review', 'Notes', 'Sessions', 'deadlines*', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review', 'Notes', 'Sessions', 'deadlines*', 'Reading list', 'tasks', 'workflow', ''])
 
     // Kept private, the context lets no agent in. That asks nothing, and is kept in the app's own data, not in the folder.
     await app.press('.private button', 'Keep this context private')

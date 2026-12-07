@@ -1561,6 +1561,20 @@ markdown. No program of the agent's is run for either.
 Apart from that a pane is read, not reviewed: no comment is written into
 it, and it is not typed in.
 
+The reader arranges the panes of a project in the window. *The order, the closed panes and the panes
+beside the margin* are kept in `localStorage` for each context and project (`mate.panes:…`), as the tabs
+are, since they say nothing about the files. A cross closes a pane: it leaves the bar, its file stays, and
+the + lists it again (a pane an agent writes again comes back by itself). *Show Beside* puts a pane in a
+column of its own at the right of the margin, and the margin is widened to make room (up to 1600 px, and
+never so wide that the page has less than 480 px). The right click menu of a tab, and the menu of a
+column, also move a pane left or right, rename it, show its file, and remove it.
+
+The reader can start, rename and remove a pane (`createPane`, `renamePane`, `deletePane` in `context.ts`;
+`pane:make`, `pane:rename`, `pane:delete`). They work only from the window, and not while an agent works
+in the context, which may be writing the pane. A name is checked as any file name of Mate is, and ends in
+`.md`. A rename takes the lock along. Removing asks in a dialog of the system and puts the file in the
+Trash, with its lock lifted.
+
 ## Scripts
 
 What is done the same way each time is a script: a file in the project's

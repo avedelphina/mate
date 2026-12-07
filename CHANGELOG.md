@@ -9,9 +9,23 @@ then, minor versions may change behaviour.
 
 ### Added
 
+- Panes can be managed. A right click on a pane's tab (or the ⋯ of a pane beside the margin) moves it left
+  or right, renames it, shows its file and removes it, after a question, to the Trash. The + at the end of
+  the bar starts a pane of your own. *Show Beside* puts a pane in a column of its own next to the margin,
+  and the margin widens to make room, up to 1600 pixels, so a wide screen can hold several panes. The order
+  of the panes, the closed ones and the ones beside are kept for each project. An agent is not working
+  while you do this: Mate asks you to wait.
 - A file you open by a click is a preview, as in VS Code: its tab is in italics and the next file you
   open takes its place. A double click on the tab or on the file in the list keeps it, and so does typing
   in it. Files you had open before stay as they were.
+- A pane has a cross. It closes the pane in the bar, and its file stays. A + at the end of the bar lists the
+  closed panes, and the palette shows one again. A pane an agent writes again comes back by itself.
+  Which panes are closed is kept for each project.
+
+### Fixed
+
+- With many panes, the tabs of the margin could not be scrolled with a mouse wheel. The wheel now moves them
+  sideways.
 
 ## [0.45.0] - 2026-11-24
 

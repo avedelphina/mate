@@ -76,7 +76,13 @@ body { font: 13px/1.5 var(--ui); color: var(--ink); background: var(--page); -we
 .rail { background: var(--rail); }
 [data-platform='mac'] .rail { background: color-mix(in srgb, var(--rail) 78%, transparent); }
 .center { background: var(--page); box-shadow: -0.5px 0 0 var(--line); }
-.margin { background: var(--rail); box-shadow: inset 0.5px 0 0 var(--line); }
+.margin { flex-direction: row; background: var(--rail); box-shadow: inset 0.5px 0 0 var(--line); }
+/* The margin is one column, and a column more for each pane shown beside it. */
+.margin-main, .margin-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.margin-col { box-shadow: inset 0.5px 0 0 var(--line); }
+.margin-col .bar .pane-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.pane-name { flex: none; display: flex; gap: 6px; padding: 0 12px 8px; }
+.pane-name input { flex: 1; min-width: 0; }
 /* The edge of a column, to drag. Wider than the line it sits on, so it is easy to catch. */
 .divider { position: absolute; top: 0; bottom: 0; z-index: 2; width: 9px; cursor: col-resize; touch-action: none; -webkit-app-region: no-drag; }
 .rail .divider { right: -5px; }
@@ -364,8 +370,15 @@ mark.pending, mark.found { background: var(--mark-pending); }
 .tabs button.quiet { color: var(--ink); }
 .tabs button.quiet:hover:not(:disabled) { background: var(--tint); }
 .tabs button.active, .tabs button.active:hover:not(:disabled) { background: var(--card); box-shadow: var(--edge); }
+/* A pane is a tab with a cross, which shows on hover and on the pane in use. */
+.tabs .pane-tab { display: inline-flex; flex: none; align-items: center; border-radius: 99px; }
+.tabs .pane-tab.active { background: var(--card); box-shadow: var(--edge); }
+.tabs .pane-tab > button:first-child { padding-right: 4px; }
+.tabs .pane-tab .close { display: grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; padding: 0; border-radius: 50%; opacity: 0; }
+.tabs .pane-tab:hover .close, .tabs .pane-tab.active .close { opacity: 0.7; }
+.tabs .pane-tab .close:hover { opacity: 1; }
 /* A pane written while the reader was in the conversation: marked, not opened. */
-.tabs button.fresh::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.tabs .pane-tab.fresh > button:first-child::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 /* In the rail, the switch between the files of a project and its tags. */
 .tabs.tree-view { display: flex; width: fit-content; max-width: calc(100% - 16px); margin: 8px 8px 2px; }
 .tabs.tree-view button { padding: 1px 10px; font-size: 11.5px; }
