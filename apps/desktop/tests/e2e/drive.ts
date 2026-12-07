@@ -81,8 +81,8 @@ export async function launch(contextDir: string, kept: Record<string, string> = 
   }
 
   /** Wait until an expression in the page is true. `what` says what was waited for, when it never comes. */
-  const until = async (expression: string, what: string): Promise<void> => {
-    for (let waited = 0; waited < 10_000; waited += 100) {
+  const until = async (expression: string, what: string, limit = 10_000): Promise<void> => {
+    for (let waited = 0; waited < limit; waited += 100) {
       if (await page(expression)) return
       await pause(100)
     }
