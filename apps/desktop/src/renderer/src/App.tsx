@@ -12,7 +12,7 @@ import type { RecordRow } from '../../shared/records'
 import { statusOf } from '../../shared/status'
 import { tagPaths, tagsOf } from '../../shared/tags'
 import { isTwinned } from '../../shared/twin'
-import type { AssistState, DocumentView, FileView, Hit, Kind, Opened, Ran, Review } from './env'
+import type { AssistState, DocumentView, FileView, Hit, Kind, Opened, Pane, Ran, Review } from './env'
 import { History } from './History'
 import { PullRequests } from './Pull'
 import { hasProps, Properties } from './Properties'
@@ -82,7 +82,7 @@ type Source = { name: string; where: string; id?: string; inContext?: string; ma
 // How wide the rail and the margin may be. styles.css keeps the page at 320px or more, whatever these say.
 const COLUMNS = {
   rail: { key: 'mate.rail', start: 240, min: 180, max: 480 },
-  margin: { key: 'mate.margin', start: 360, min: 280, max: 760 }
+  margin: { key: 'mate.margin', start: 360, min: 280, max: 1600 }
 }
 
 /**
@@ -516,8 +516,12 @@ export function App() {
     if (news.length === 0) return
     setSaid((now) => (now && news.includes(now.pane) ? null : now))
     // Not when that would take the conversation away from the reader. Then the tab is marked instead.
-    if ((tab === 'agent' || tab === 'sessions') && !agentOnPage) setFresh((marked) => [...new Set([...marked, ...news])])
-    else setTab(`pane:${news[news.length - 1]}`)
+    // A pane the reader closed comes back when an agent writes it again. One that is beside the margin is already on show.
+    if (layout.closed.some((name) => news.includes(name))) setLayout({ closed: layout.closed.filter((name) => !news.includes(name)) })
+    const toShow = news.filter((name) => !layout.beside.includes(name))
+    if (toShow.length === 0) return
+    if ((tab === 'agent' || tab === 'sessions') && !agentOnPage) setFresh((marked) => [...new Set([...marked, ...toShow])])
+    else setTab(`pane:${toShow[toShow.length - 1]}`)
   }, [view])
 
   useEffect(() => {
@@ -1577,8 +1581,115 @@ export function App() {
   const previewing = typing !== null && tab === 'preview'
   const typed = useDeferredValue(typing ?? '')
   const shown = pane ? 'pane' : previewing ? 'preview' : tab === 'sessions' ? 'sessions' : tab === 'agent' && !agentOnPage ? 'agent' : tab === 'notes' && noteTarget ? 'notes' : 'review'
+  // How the reader laid out the panes of this project: their order in the bar, the ones closed, and the ones shown beside the margin.
+  // It is about the window, not the context, so it is kept in the window's own storage, like the tabs. A closed pane is only out of
+  // the bar: its file stays, and it comes back from the + or the palette, or when an agent writes it again.
+  type PaneLayout = { order: string[]; closed: string[]; beside: string[] }
+  const layoutKey = contextDir && view ? `mate.panes:${contextDir}:${view.project}` : null
+  const [kept, setKept] = useState<PaneLayout & { key: string | null }>({ key: null, order: [], closed: [], beside: [] })
+  const layout: PaneLayout = kept.key === layoutKey ? kept : { order: [], closed: [], beside: [] }
+  const setLayout = (next: Partial<PaneLayout>) => {
+    const now = { ...layout, ...next }
+    setKept({ key: layoutKey, ...now })
+    try {
+      if (layoutKey) localStorage.setItem(layoutKey, JSON.stringify(now))
+    } catch {
+      /* Only a convenience. */
+    }
+  }
+  useEffect(() => {
+    const names = (value: unknown) => (Array.isArray(value) ? value.filter((each): each is string => typeof each === 'string') : [])
+    let now: PaneLayout = { order: [], closed: [], beside: [] }
+    try {
+      const found = JSON.parse((layoutKey && localStorage.getItem(layoutKey)) || '{}') as Record<string, unknown> | null
+      now = { order: names(found?.order), closed: names(found?.closed), beside: names(found?.beside) }
+    } catch {
+      /* None kept. */
+    }
+    setKept({ key: layoutKey, ...now })
+  }, [layoutKey])
+  const rank = (name: string) => (layout.order.includes(name) ? layout.order.indexOf(name) : Infinity)
+  const orderedPanes = (view?.panes ?? []).slice().sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+  const closedPanes = orderedPanes.filter((each) => layout.closed.includes(each.name))
+  const besidePanes = layout.beside.flatMap((name) => orderedPanes.filter((each) => each.name === name))
+  const barPanes = orderedPanes.filter((each) => !layout.closed.includes(each.name) && !layout.beside.includes(each.name))
+  // A pane that is picked as the page of the margin is in the bar.
+  useEffect(() => {
+    const name = tab.startsWith('pane:') ? tab.slice(5) : null
+    if (name && kept.key === layoutKey && (kept.closed.includes(name) || kept.beside.includes(name))) {
+      setLayout({ closed: kept.closed.filter((each) => each !== name), beside: kept.beside.filter((each) => each !== name) })
+    }
+  }, [tab, layoutKey, kept.key])
+  function closePane(name: string) {
+    setLayout({ closed: [...layout.closed, name], beside: layout.beside.filter((each) => each !== name) })
+    if (tab === `pane:${name}`) setTab('review')
+  }
+  /** Show a pane in a column of its own beside the margin, and make room for it when the margin is narrower than that. */
+  function besidePane(name: string) {
+    setLayout({ beside: [...layout.beside.filter((each) => each !== name), name], closed: layout.closed.filter((each) => each !== name) })
+    if (tab === `pane:${name}`) setTab('review')
+    setMargin(Math.min(Math.max(margin, 340 * (layout.beside.filter((each) => each !== name).length + 2)), window.innerWidth - rail - 480))
+  }
+  function movePane(name: string, by: -1 | 1) {
+    const names = barPanes.map((each) => each.name)
+    const at = names.indexOf(name)
+    if (at < 0 || at + by < 0 || at + by >= names.length) return
+    ;[names[at], names[at + by]] = [names[at + by], names[at]]
+    setLayout({ order: [...names, ...orderedPanes.map((each) => each.name).filter((each) => !names.includes(each))] })
+  }
+  // The name a pane is being given, or asked for when one is started.
+  const [paneNaming, setPaneNaming] = useState<{ from: string | null; text: string } | null>(null)
+  const paneFile = (typed: string) => (/\.md$/i.test(typed.trim()) ? typed.trim() : `${typed.trim()}.md`)
+  async function namePane(event: FormEvent) {
+    event.preventDefault()
+    if (!project || !paneNaming || !paneNaming.text.trim()) return
+    const { from, text } = paneNaming
+    const made = paneFile(text)
+    const done = await change(() => (from ? window.mate.renamePane(project, from, text, file ?? undefined) : window.mate.makePane(project, text, file ?? undefined)), from ? 'Could not rename the pane.' : 'Could not start the pane.')
+    if (!done) return
+    setPaneNaming(null)
+    if (from) {
+      const same = (list: string[]) => list.map((each) => (each === from ? made : each))
+      setLayout({ order: same(layout.order), closed: same(layout.closed), beside: same(layout.beside) })
+      if (tab === `pane:${from}`) setTab(`pane:${made}`)
+    } else setTab(`pane:${made}`)
+  }
+  async function deletePane(name: string) {
+    if (!project) return
+    setError(null)
+    try {
+      const next = await window.mate.deletePane(project, name, file ?? undefined)
+      if (!next) return
+      setView(next)
+      const without = (list: string[]) => list.filter((each) => each !== name)
+      setLayout({ order: without(layout.order), closed: without(layout.closed), beside: without(layout.beside) })
+      if (tab === `pane:${name}`) setTab('review')
+    } catch (caught) {
+      setError(reason(caught, 'Could not remove the pane.'))
+    }
+  }
+  /** What a right click on a pane's tab, or the menu of its column, offers. */
+  const paneMenu = (name: string, inBar: boolean): Item[] => {
+    const at = barPanes.findIndex((each) => each.name === name)
+    return [
+      inBar ? { label: 'Show Beside', run: () => besidePane(name) } : { label: 'Move to the Tabs', run: () => setLayout({ beside: layout.beside.filter((each) => each !== name) }) },
+      { label: 'Close', run: () => closePane(name) },
+      null,
+      ...(inBar
+        ? [
+            { label: 'Move Left', run: () => movePane(name, -1), enabled: at > 0 },
+            { label: 'Move Right', run: () => movePane(name, 1), enabled: at >= 0 && at < barPanes.length - 1 },
+            null
+          ]
+        : []),
+      { label: 'Rename…', run: () => setPaneNaming({ from: name, text: name.replace(/\.md$/i, '') }) },
+      { label: `Show in ${document.documentElement.dataset.platform === 'mac' ? 'Finder' : 'the file manager'}`, run: () => void window.mate.revealFile(`projects/${view?.project}/panes/${name}`) },
+      { label: 'Delete…', run: () => void deletePane(name) }
+    ]
+  }
   // The tabs of the margin scroll when they do not fit. The one in use is brought into view, and a fade at the edge says there is more.
   const tabsBar = useRef<HTMLSpanElement>(null)
+  const shownPaneCount = barPanes.length
   useEffect(() => {
     const bar = tabsBar.current
     if (!bar) return
@@ -1586,10 +1697,17 @@ export function App() {
     bar.querySelector('.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
     fade()
     bar.addEventListener('scroll', fade)
+    // A mouse wheel turns up and down. Over the tabs it should move them sideways, as they scroll.
+    const sideways = (event: WheelEvent) => {
+      if (event.deltaX !== 0 || bar.scrollWidth <= bar.clientWidth) return
+      event.preventDefault()
+      bar.scrollLeft += event.deltaY
+    }
+    bar.addEventListener('wheel', sideways, { passive: false })
     const watch = new ResizeObserver(fade)
     watch.observe(bar)
-    return () => (bar.removeEventListener('scroll', fade), watch.disconnect())
-  }, [shown, view?.panes.length, typing === null, noteTarget])
+    return () => (bar.removeEventListener('scroll', fade), bar.removeEventListener('wheel', sideways), watch.disconnect())
+  }, [shown, view?.panes.length, shownPaneCount, typing === null, noteTarget])
   // The note about the file on the page. Read again when the file changes, and kept apart from the draft.
   const [fileNote, setFileNote] = useState('')
   useEffect(() => {
@@ -1611,10 +1729,37 @@ export function App() {
   }
   const onPage = agentOnPage && view !== null
 
-  async function savePane(base: string, text: string) {
-    if (!project || !pane) return
+  /** A pane as the reader works with it: its bar, and what it says, with the tasks and lines that can be pressed. */
+  const paneBody = (each: Pane) => (
+    <>
+      <PaneBar
+        key={`${view?.project} ${each.name}`}
+        pane={each}
+        onSave={(base, text) => savePane(each.name, base, text)}
+        onLock={(locked) => void lockPane(each.name, locked)}
+        onReveal={() => void window.mate.revealFile(`projects/${view?.project}/panes/${each.name}`)}
+      >
+        {said?.pane === each.name && <p className="meta asof">Said to the agent: “{said.words}”</p>}
+        {/* The reader can act on a pane in two ways, and Mate draws both: tick a task, press a line that says its own words. */}
+        <div className="prose pane">
+          <Boundary what="This pane" of={each.text}>
+            <Rendered
+              text={each.text}
+              onTick={(at) => tick(each.name, each.text, at)}
+              onSay={(words) => say(each.name, words)}
+              onRun={(line) => run(`pane:${each.name}`, line)}
+            />
+          </Boundary>
+        </div>
+        {outcome(`pane:${each.name}`)}
+      </PaneBar>
+    </>
+  )
+
+  async function savePane(name: string, base: string, text: string) {
+    if (!project) return
     try {
-      setView(await window.mate.writePane(project, pane.name, base, text, file ?? undefined))
+      setView(await window.mate.writePane(project, name, base, text, file ?? undefined))
     } catch (caught) {
       throw new Error(reason(caught, 'Could not save the pane.'))
     }
@@ -1911,7 +2056,12 @@ export function App() {
       add('Review', 'Show', () => setTab('review'))
       add('Sessions', 'Show', () => setTab('sessions'))
       if (!agentOnPage) add('Chat', 'Show', () => setTab('agent'))
-      for (const each of view.panes) add(each.name.replace(/\.md$/, ''), 'Show pane', () => setTab(`pane:${each.name}`))
+      for (const each of view.panes) {
+        add(each.name.replace(/\.md$/, ''), 'Show pane', () => setTab(`pane:${each.name}`))
+        add(`${each.name.replace(/\.md$/, '')}, beside the margin`, 'Show pane', () => besidePane(each.name))
+      }
+      if (view.files.some((each) => /\.md$/i.test(each) && each !== inTree)) add('Compare with another document…', 'Compare', () => setPalette(compareActs()))
+      add('New pane…', 'Do', () => setPaneNaming({ from: null, text: '' }))
       if (file !== null && typing === null && !reading) add('Edit this document', 'Do', edit)
       if (file !== null && !reading && !outside) add('Publish this document…', 'Do', () => setPublishing(publishName(file)))
       add('New document…', 'Do', () => (setNamingIn(''), setNaming('')))
@@ -1993,39 +2143,73 @@ export function App() {
   const inTree = reading ? (reading.project === project ? reading.path.split('/').slice(2).join('/') : null) : file && (outside ? file.replace(/^\//, '') : `${view?.draftsIn ?? ''}${file}`)
   // The files open in this project, one tab each. They are kept in the window's own storage, for this context and project.
   const tabKey = contextDir && view ? `mate.tabs:${contextDir}:${view.project}` : null
-  const [tabs, setTabs] = useState<{ key: string | null; paths: string[] }>({ key: null, paths: [] })
-  const setTabPaths = (paths: string[]) => {
-    setTabs({ key: tabKey, paths })
+  // As in VS Code, a file opened by a click is a preview: it takes the place of the last preview, and stays only when kept.
+  // It is kept by a double click on its tab or its row, or by typing in it.
+  const [tabs, setTabs] = useState<{ key: string | null; paths: string[]; preview: string | null }>({ key: null, paths: [], preview: null })
+  const setTabPaths = (paths: string[], preview: string | null = tabs.preview) => {
+    setTabs({ key: tabKey, paths, preview })
     try {
-      if (tabKey) localStorage.setItem(tabKey, JSON.stringify(paths))
+      if (tabKey) localStorage.setItem(tabKey, JSON.stringify({ paths, preview }))
     } catch {
       /* The tabs are only a convenience. */
     }
   }
   useEffect(() => {
     let paths: string[] = []
+    let preview: string | null = null
     try {
       const kept: unknown = JSON.parse((tabKey && localStorage.getItem(tabKey)) || '[]')
-      if (Array.isArray(kept)) paths = kept.filter((each): each is string => typeof each === 'string').slice(0, 30)
+      // An earlier version kept the paths alone, as a list.
+      const list = Array.isArray(kept) ? kept : (kept as { paths?: unknown } | null)?.paths
+      if (Array.isArray(list)) paths = list.filter((each): each is string => typeof each === 'string').slice(0, 30)
+      const was = !Array.isArray(kept) ? (kept as { preview?: unknown } | null)?.preview : null
+      if (typeof was === 'string' && paths.includes(was)) preview = was
     } catch {
       /* None kept. */
     }
-    setTabs({ key: tabKey, paths })
+    setTabs({ key: tabKey, paths, preview })
   }, [tabKey])
   useEffect(() => {
-    if (tabKey === null || tabs.key !== tabKey || !inTree || tabs.paths.includes(inTree)) return
-    setTabPaths([...tabs.paths, inTree].slice(-30))
-  }, [inTree, tabKey, tabs.key])
+    if (tabKey === null || tabs.key !== tabKey || !inTree) return
+    if (tabs.paths.includes(inTree)) {
+      // Typing in a preview keeps it.
+      if (typing !== null && tabs.preview === inTree) setTabPaths(tabs.paths, null)
+      return
+    }
+    setTabPaths([...tabs.paths.filter((each) => each !== tabs.preview), inTree].slice(-30), inTree)
+  }, [inTree, tabKey, tabs.key, typing === null])
+  const keepTab = (path: string) => tabs.preview === path && setTabPaths(tabs.paths, null)
   // A file that is gone, or moved, has no tab.
   const shownTabs = tabs.key === tabKey && view ? tabs.paths.filter((each) => view.files.includes(each)) : []
   const openTab = (path: string) => (/\.md$/i.test(path) ? openFile(path) : openOther(path))
   function closeTab(path: string) {
     const at = shownTabs.indexOf(path)
     const rest = shownTabs.filter((each) => each !== path)
-    setTabPaths(tabs.paths.filter((each) => each !== path))
+    setTabPaths(tabs.paths.filter((each) => each !== path), tabs.preview === path ? null : tabs.preview)
     // The tab of the page closes: the page goes to the tab beside it.
     if (path === inTree && rest.length > 0) openTab(rest[Math.min(at, rest.length - 1)])
   }
+  // A second document of the project, read beside the one on the page. It is only read: the page keeps the comments and the typing.
+  const [compareWith, setCompareWith] = useState<string | null>(null)
+  const [compared, setCompared] = useState<{ path: string; text: string; error?: string } | null>(null)
+  useEffect(() => setCompareWith(null), [project])
+  useEffect(() => {
+    if (!compareWith || !project) return setCompared(null)
+    let current = true
+    // Read again when the open document changes: an agent may have written the other one meanwhile.
+    window.mate.readFile(`projects/${project}/${compareWith}`).then(
+      (read) => current && setCompared({ path: compareWith, text: read.text }),
+      (caught) => current && setCompared({ path: compareWith, text: '', error: reason(caught, 'Could not read that file.') })
+    )
+    return () => {
+      current = false
+    }
+  }, [compareWith, project, view?.text])
+  /** What can be put beside the open document: the other markdown files of the project. */
+  const compareActs = (): Act[] => [
+    ...(compareWith ? [{ label: 'Stop comparing', hint: 'Compare', run: () => setCompareWith(null) }] : []),
+    ...(view?.files ?? []).filter((each) => /\.md$/i.test(each) && each !== inTree).map((each) => ({ label: `Compare with ${each}`, hint: 'Compare', run: () => setCompareWith(each) }))
+  ]
   // What an ID opens, but not the document it is in: its own id in its front matter links to itself.
   const refsHere = useMemo(() => Object.fromEntries(Object.entries(recordSet.refs).filter(([, where]) => where !== inTree)), [recordSet.refs, inTree])
 
@@ -2044,6 +2228,7 @@ export function App() {
       onNewFile={(folder) => (setNamingIn(`/${folder}`), setNaming(''))}
       current={inTree}
       onOpen={openFile}
+      onKeep={keepTab}
       onReveal={openOther}
       onMenu={(path, folder) => [
         ...(folder ? [{ label: 'Set Icon…', run: () => setIconing({ folder: path, value: folderIcons[path] && !isBuiltIn(folderIcons[path]) ? folderIcons[path] : '' }) }] : []),
@@ -2062,7 +2247,7 @@ export function App() {
 
   return (
     <div
-      className={settingsOpen ? 'app full' : 'app'}
+      className={settingsOpen ? 'app full' : compareWith ? 'app comparing' : 'app'}
       style={{ '--rail-w': `${rail}px`, '--margin-w': `${margin}px` } as CSSProperties}
       onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
       onDrop={dropped}
@@ -2695,6 +2880,7 @@ export function App() {
                   )}
                   <BarButton icon="chat" label="Chat about this" title="Start a new conversation with an agent about this file" onClick={() => setFreshChat(true)} />
                   <BarButton icon="edit" label="Edit" onClick={edit} />
+                  <BarButton icon="compare" label="Compare…" title="Read another document of this project beside this one" onClick={() => setPalette(compareActs())} />
                   {file.toLowerCase().endsWith('.md') && (
                     <>
                       <BarButton icon="tag" label="Tags…" title="The tags of this document, in its front matter" onClick={() => setTagging(tagsOf(view?.text ?? '').map((each) => each.tag).join(', '))} />
@@ -2716,7 +2902,7 @@ export function App() {
             </span>
           )}
         </header>
-        {!(inquiry !== null || settingsOpen || historyPath !== null || pullsOpen || centre !== null) && <Tabs paths={shownTabs} current={inTree} onOpen={openTab} onClose={closeTab} />}
+        {!(inquiry !== null || settingsOpen || historyPath !== null || pullsOpen || centre !== null) && <Tabs paths={shownTabs} current={inTree} preview={tabs.preview} onOpen={openTab} onKeep={keepTab} onClose={closeTab} />}
         <div className="scroll" hidden={inquiry !== null || settingsOpen || historyPath !== null || pullsOpen || centre !== null}>
           {/* A file the reader is deciding about. It leaves by one of the exits. There is no exit where it is just remembered. */}
           {/* The card of a reference a [[link]] named. It is outside the context, so it is shown where it lies and never opened here. */}
@@ -2969,8 +3155,35 @@ export function App() {
           )}
         </div>
       </main>
+      {compareWith && (
+        <section className="center compare-col" aria-label="The document beside this one">
+          <header className="bar">
+            <span className="title">
+              <strong title={compareWith}>{compareWith.split('/').pop()}</strong>
+              <span className="meta">Beside {inTree?.split('/').pop() ?? 'the page'}. Read only.</span>
+            </span>
+            <button className="quiet tool" aria-label="Change the document beside this one" title="Put another document here" onClick={() => setPalette(compareActs())}>
+              <Icon name="compare" size={16} />
+            </button>
+            <button className="quiet tool" aria-label="Stop comparing" title="Stop comparing" onClick={() => setCompareWith(null)}>
+              <Icon name="close" size={12} />
+            </button>
+          </header>
+          <div className="scroll">
+            {compared?.error && <p className="error" role="alert">{compared.error}</p>}
+            {compared && !compared.error && (
+              <div className="page prose">
+                <Boundary what="This document" of={compared.text}>
+                  <Rendered text={compared.text} plain={!/\.md$/i.test(compared.path)} refs={refsHere} wiki={wikiHere(`projects/${project}/${compared.path}`)} image={loadImage} />
+                </Boundary>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
       <aside className="margin">
         <Divider which="margin" width={margin} set={setMargin} />
+        <div className="margin-main">
         <header className="bar">
           {reading && !view && 'Read only'}
           {view && (
@@ -2990,22 +3203,52 @@ export function App() {
               )}
               {/* ponytail: a pane is a tab of the margin, so it hides the review and the agent.
                   Give it a column of its own when that gets in the way. */}
-              {view.panes.map((each) => (
-                <button
-                  key={each.name}
-                  className={pane === each ? 'quiet active' : fresh.includes(each.name) ? 'quiet fresh' : 'quiet'}
-                  title={`panes/${each.name}`}
-                  onClick={() => {
-                    setTab(`pane:${each.name}`)
-                    setFresh((marked) => marked.filter((name) => name !== each.name))
-                  }}
-                >
-                  {each.name.replace(/\.md$/i, '')}
-                </button>
+              {barPanes.map((each) => (
+                <span key={each.name} className={pane === each ? 'pane-tab active' : fresh.includes(each.name) ? 'pane-tab fresh' : 'pane-tab'} {...onRightClick(() => paneMenu(each.name, true))}>
+                  <button
+                    className="quiet"
+                    title={`panes/${each.name}`}
+                    onClick={() => {
+                      setTab(`pane:${each.name}`)
+                      setFresh((marked) => marked.filter((name) => name !== each.name))
+                    }}
+                  >
+                    {each.name.replace(/\.md$/i, '')}
+                  </button>
+                  <button className="quiet close" aria-label={`Close ${each.name.replace(/\.md$/i, '')}`} title="Close the pane. Its file stays. Right click for more." onClick={() => closePane(each.name)}>
+                    <Icon name="close" size={10} />
+                  </button>
+                </span>
               ))}
+              <button
+                className="quiet"
+                title="Start a pane, or open one that is closed"
+                aria-label="Panes"
+                {...dropMenu(() => [
+                  ...closedPanes.map((each): Item => ({ label: each.name.replace(/\.md$/i, ''), run: () => setTab(`pane:${each.name}`) })),
+                  ...(closedPanes.length > 0 ? [null] : []),
+                  { label: 'New Pane…', run: () => setPaneNaming({ from: null, text: '' }) }
+                ])}
+              >
+                <Icon name="plus" size={12} />
+              </button>
             </span>
           )}
         </header>
+        {paneNaming && (
+          <form className="pane-name" onSubmit={(event) => void namePane(event)}>
+            <input
+              autoFocus
+              aria-label={paneNaming.from ? 'New name of the pane' : 'Name of the new pane'}
+              placeholder={paneNaming.from ? 'New name of the pane' : 'Name of the new pane'}
+              value={paneNaming.text}
+              onChange={(event) => setPaneNaming({ ...paneNaming, text: event.target.value })}
+              onKeyDown={(event) => event.key === 'Escape' && setPaneNaming(null)}
+            />
+            <button className="primary" disabled={!paneNaming.text.trim()}>{paneNaming.from ? 'Rename' : 'Start'}</button>
+            <button type="button" className="quiet" onClick={() => setPaneNaming(null)}>Cancel</button>
+          </form>
+        )}
         <div className="scroll">
           {error && <p className="error" role="alert">{error}</p>}
           {linking?.busy && (
@@ -3037,31 +3280,7 @@ export function App() {
               <div ref={setMarginSlot} />
             </>
           )}
-          {pane && (
-            <>
-              <PaneBar
-                key={`${view?.project} ${pane.name}`}
-                pane={pane}
-                onSave={savePane}
-                onLock={(locked) => void lockPane(pane.name, locked)}
-                onReveal={() => void window.mate.revealFile(`projects/${view?.project}/panes/${pane.name}`)}
-              >
-                {said?.pane === pane.name && <p className="meta asof">Said to the agent: “{said.words}”</p>}
-                {/* The reader can act on a pane in two ways, and Mate draws both: tick a task, press a line that says its own words. */}
-                <div className="prose pane">
-                  <Boundary what="This pane" of={pane.text}>
-                    <Rendered
-                      text={pane.text}
-                      onTick={(at) => tick(pane.name, pane.text, at)}
-                      onSay={(words) => say(pane.name, words)}
-                      onRun={(line) => run(`pane:${pane.name}`, line)}
-                    />
-                  </Boundary>
-                </div>
-                {outcome(`pane:${pane.name}`)}
-              </PaneBar>
-            </>
-          )}
+          {pane && paneBody(pane)}
           {view && shown === 'review' && file !== null && !reading && (
             <>
               {view.comments.length === 0 && (
@@ -3166,6 +3385,21 @@ export function App() {
             </>
           )}
         </div>
+        </div>
+        {besidePanes.map((each) => (
+          <section key={each.name} className="margin-col" aria-label={`The pane ${each.name}`}>
+            <header className="bar" {...onRightClick(() => paneMenu(each.name, false))}>
+              <span className="pane-title" title={`panes/${each.name}`}>{each.name.replace(/\.md$/i, '')}</span>
+              <button className="quiet tool" aria-label={`${each.name}: more`} title="Move it to the tabs, rename it, remove it" {...dropMenu(() => paneMenu(each.name, false))}>
+                <Icon name="more" size={14} />
+              </button>
+              <button className="quiet tool" aria-label={`Close ${each.name.replace(/\.md$/i, '')}`} title="Close the pane. Its file stays." onClick={() => closePane(each.name)}>
+                <Icon name="close" size={12} />
+              </button>
+            </header>
+            <div className="scroll">{paneBody(each)}</div>
+          </section>
+        ))}
       </aside>
       <Palette acts={palette} onClose={() => setPalette(null)} />
       <WhatsNew news={news} onClose={() => (setNews(null), void window.mate.newsSeen())} />

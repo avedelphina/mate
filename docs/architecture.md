@@ -987,6 +987,16 @@ folder only. A path that is no longer in the project's files is not shown. The p
 `openFile` or `openOther`, as a click in the tree does, so nothing about a file changes. The state of the
 page (scroll, selection) is not kept for a tab.
 
+A file opened by a click is a *preview*, as in VS Code: its tab is in italics, and the next file opened by
+a click takes its place. A double click on the tab or on the row in the tree keeps it, and so does typing
+in it. The tab that is the preview is kept with the paths (`{ paths, preview }`; an earlier version kept
+the list alone, and it is still read).
+
+*Compare…* in the bar of a document puts another markdown file of the project beside the page
+(`.app.comparing`, a column that is a second `.center`). It is read with `readFile` and drawn with
+`Rendered`, and it is read again when the open document changes. It has no comments and no typing: the
+page keeps those. It is not kept when the project changes.
+
 A folder can be pinned above the files of a project (*Pin to the Top* in its menu). The pins are kept in
 the context's private folder, `.mate/projects/NAME/pins.json`, as a list of paths from the project, and not
 in the project (rule 14). `readPins` keeps only what is a path of the project, `setPin` pins only a folder
@@ -1555,6 +1565,20 @@ markdown. No program of the agent's is run for either.
 
 Apart from that a pane is read, not reviewed: no comment is written into
 it, and it is not typed in.
+
+The reader arranges the panes of a project in the window. *The order, the closed panes and the panes
+beside the margin* are kept in `localStorage` for each context and project (`mate.panes:…`), as the tabs
+are, since they say nothing about the files. A cross closes a pane: it leaves the bar, its file stays, and
+the + lists it again (a pane an agent writes again comes back by itself). *Show Beside* puts a pane in a
+column of its own at the right of the margin, and the margin is widened to make room (up to 1600 px, and
+never so wide that the page has less than 480 px). The right click menu of a tab, and the menu of a
+column, also move a pane left or right, rename it, show its file, and remove it.
+
+The reader can start, rename and remove a pane (`createPane`, `renamePane`, `deletePane` in `context.ts`;
+`pane:make`, `pane:rename`, `pane:delete`). They work only from the window, and not while an agent works
+in the context, which may be writing the pane. A name is checked as any file name of Mate is, and ends in
+`.md`. A rename takes the lock along. Removing asks in a dialog of the system and puts the file in the
+Trash, with its lock lifted.
 
 ## Scripts
 

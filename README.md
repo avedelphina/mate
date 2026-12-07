@@ -231,7 +231,9 @@ The full rules are in [docs/model.md](docs/model.md). The design is in
   the file manager, and tick *Agents may not change this pane*: an agent's
   write to it then waits for your approval. You can tick a task in it, and a
   line written as `[words](say:)` is a button that says those words to
-  the agent.
+  the agent. A cross closes a pane, a right click moves, renames or removes it, and
+  *Show Beside* puts it in a column of its own, so that on a wide screen several
+  panes are open together. You can start a pane of your own from the + in the bar.
 - **Scripts.** What is done the same way each time is a file in the
   project's `scripts/` folder. A button written as
   `[scripts/NAME and what it is given](run:)` runs it. No agent is asked,
