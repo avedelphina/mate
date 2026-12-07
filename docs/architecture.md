@@ -1973,7 +1973,13 @@ side bar material (`vibrancy` in `createWindow`), tinted with paper in
 `styles.css`; elsewhere it is paper. The bar over each column is one
 toolbar, and what can be done from it sits in a capsule of pictures, each
 named by its words for a screen reader and a tooltip. The margin's tabs
-are a segmented control.
+are a segmented control. The pages of a project (Records, Graph,
+References) are rows in the rail, like Intents and Principles.
+
+`styles.css` keeps a short ladder: type at 11, 12, 13 and 14 pixels for
+what you press, 15 to 17 for what you read, 18 and 26 for titles; corners of 6 (a row), 8 (a
+field), 12 (a card) and 16 (what floats), and capsules. A quiet button in
+running text is drawn as a link. Use these before adding a new size.
 
 A button names itself with `title`. `tooltip.ts` shows that title as one
 tooltip of our own, in the top layer, after a short pause, and holds the

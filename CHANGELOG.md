@@ -32,6 +32,14 @@ then, minor versions may change behaviour.
 - With many panes, the tabs of the margin could not be scrolled with a mouse wheel. The wheel now moves them
   sideways.
 
+### Changed
+
+- The window is drawn more evenly. Fewer sizes of type and of corners, boxes and radios in Mate's
+  colour, and one left edge for the words, cards and buttons of the margin. Graph and References are
+  rows in the rail, like Intents and Principles. A button among words, such as *Add a note* or *Show
+  in Finder*, is a link. The open files' tabs lost a stray box, the settings keep a width to be read
+  at, and a selection waiting for a comment is tinted green, not blue.
+
 ## [0.45.0] - 2026-11-24
 
 ### Added

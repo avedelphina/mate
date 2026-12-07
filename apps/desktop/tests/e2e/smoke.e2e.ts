@@ -46,8 +46,8 @@ test('the window, on the example context: a comment into the file, the tree, a p
       ['README.md', 'README.md', 'count-words.py', 'document.md*', 'intents.md', 'principles.md']
     )
     // The tree can show the files under their tags instead: a slash nests a tag, and a file is under each of its tags.
-    await app.until(`!!document.querySelector('.projects .tree-view:not(.links-view)')`, 'the switch to the tags')
-    await app.press('.projects .tree-view:not(.links-view) button', 'Tags')
+    await app.until(`!!document.querySelector('.projects .tree-view')`, 'the switch to the tags')
+    await app.press('.projects .tree-view button', 'Tags')
     await app.until(`document.querySelectorAll('.projects .tree .row').length === 2`, 'the tag view')
     assert.deepEqual(await app.page(names('.projects .tree summary')), ['example', 'guide', 'start'])
     assert.deepEqual(await app.page(names('.projects .tree .row')), ['README.md', 'README.md'])
@@ -56,7 +56,9 @@ test('the window, on the example context: a comment into the file, the tree, a p
 
     // The margin does not hold the intents or the principles. The rail has a row for each, and the page has them.
     assert.equal(await app.page(`!!document.querySelector('.margin details')`), false)
-    assert.deepEqual(await app.page(names('.projects .steering .row')), ['Intents', 'Principles'])
+    assert.deepEqual(await app.page(names('.projects .steering:not(.pages) .row')), ['Intents', 'Principles'])
+    // Graph and References are rows of the same kind under them, each with how many it holds.
+    assert.deepEqual(await app.page(names('.projects .steering.pages .row')), ['Graph', 'References 1'])
     const intents = path.join(project, 'intents.md')
     const before = await readFile(intents, 'utf8')
 
@@ -389,7 +391,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`document.querySelector('.center .bar').textContent.includes('document.md')`, 'the draft again')
 
     // The graph of links: the two drafts that link to tagged.md are in it, and a press on one opens it.
-    await app.press('.projects .links-view button', 'Graph')
+    await app.press('.projects .steering.pages button', 'Graph')
     await app.until(`document.querySelectorAll('.graph .node').length >= 2`, 'the graph, with documents that link')
     assert.equal(await app.page(`[...document.querySelectorAll('.graph .node')].some((each) => each.getAttribute('aria-label').includes('linker.md'))`), true)
     await app.page(`[...document.querySelectorAll('.graph .node')].find((each) => each.getAttribute('aria-label').includes('tagged.md')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`)
@@ -405,7 +407,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`${text('.page .ref:not(.missing)')} === 'antifragile,antifragile/docs.md'`, 'the links to the reference, not dashed')
     await app.page(`document.querySelector('.page .ref:not(.missing)').click()`)
     await app.until(`document.querySelector('.source')?.textContent.includes('A reference, outside this context') && document.querySelector('.source')?.textContent.includes('Look here for antifragile principles.')`, 'the card of the reference')
-    await app.press('.projects .links-view button', 'References 1')
+    await app.press('.projects .steering.pages button', 'References 1')
     await app.until(`document.querySelector('.records h1')?.textContent === 'References' && document.querySelector('.records .row')?.textContent.includes('antifragile')`, 'the references listed')
     await app.press('.bar .acts button', 'Close')
     await app.press('.projects .tree .row', 'document.md')
@@ -845,7 +847,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`document.querySelector('.row.project.active')?.textContent === 'document-review'`, 'the other project, open')
     await app.press('.projects .row.project', 'From kit')
     await app.until(`!!document.querySelector('.steering button[title*="of the context"]')`, "the context's intents in the rail")
-    assert.equal(await app.page(`document.querySelectorAll('.steering button').length`), 1)
+    assert.equal(await app.page(`document.querySelectorAll('.steering:not(.pages) button').length`), 1)
     await app.press('.steering button', 'Intents')
     await app.until(`document.querySelector('.center .bar').textContent.includes('intents.md') && document.querySelector('.center').textContent.includes('Confidential work.')`, "the context's intents, open")
     // Nothing is made in the project by looking.
