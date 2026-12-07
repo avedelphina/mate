@@ -5,7 +5,7 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
-## Unreleased
+## [0.46.0] - 2026-12-07
 
 ### Added
 
@@ -27,11 +27,6 @@ then, minor versions may change behaviour.
   closed panes, and the palette shows one again. A pane an agent writes again comes back by itself.
   Which panes are closed is kept for each project.
 
-### Fixed
-
-- With many panes, the tabs of the margin could not be scrolled with a mouse wheel. The wheel now moves them
-  sideways.
-
 ### Changed
 
 - The window is drawn more evenly. Fewer sizes of type and of corners, boxes and radios in Mate's
@@ -47,6 +42,11 @@ then, minor versions may change behaviour.
   you are at the end, and stays put when you scroll up to read. Your words are on the right; code wraps
   in the margin and a wide table scrolls. A plan waiting for you is a bar over the box, and a change
   waiting for you is ringed in yellow, not red. Pictures and files are added from two small buttons.
+
+### Fixed
+
+- With many panes, the tabs of the margin could not be scrolled with a mouse wheel. The wheel now moves them
+  sideways.
 
 ## [0.45.0] - 2026-11-24
 
