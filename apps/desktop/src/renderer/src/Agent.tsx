@@ -723,7 +723,7 @@ export function Agent(props: {
           onChange={(event) => setText(event.target.value)}
         />
         <footer>
-          {(session.agent === 'hermes' || session.agent === 'kimi') && !session.host ? (
+          {(session.agent === 'hermes' || session.agent === 'kimi' || session.agent === 'claude') && !session.host ? (
             <Tune
               agent={session.agent}
               session={session}
@@ -778,14 +778,14 @@ const brief = (name: string) => name.slice(name.lastIndexOf('/') + 1).replace(/^
  * from the next turn on. The agent is asked what it offers only when the reader opens this.
  */
 function Tune(props: {
-  agent: 'hermes' | 'kimi'
+  agent: 'hermes' | 'kimi' | 'claude'
   session: Session
   /** The agent stays between turns here. It can be given a model then, and an effort only if it lists some. */
   stays: boolean
   onTune: (model: string | null, effort: string | null) => void
 }) {
   const { agent, session, stays, onTune } = props
-  const name = agent === 'kimi' ? 'Kimi' : 'Hermes'
+  const name = agent === 'kimi' ? 'Kimi' : agent === 'claude' ? 'Claude' : 'Hermes'
   const [models, setModels] = useState<Models | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const [find, setFind] = useState('')
@@ -848,7 +848,7 @@ function Tune(props: {
           {stays && !models?.efforts ? (
             <p className="meta">In a trusted context {name} thinks as hard as its own settings say. It cannot be told otherwise from here yet.</p>
           ) : (
-            [null, ...(stays ? models!.efforts! : EFFORTS)].map((each) => (
+            [null, ...(stays || agent === 'claude' ? (models?.efforts ?? []) : EFFORTS)].map((each) => (
               <button key={each ?? 'own'} className={each === effort ? 'chip on' : 'chip'} aria-pressed={each === effort} onClick={() => onTune(chosen, each)}>
                 {each ?? 'own'}
               </button>

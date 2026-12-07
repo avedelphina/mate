@@ -404,7 +404,7 @@ export type MateApi = {
   answerAsk: (id: string, ask: string, allow: boolean, choice?: string, scope?: 'kind' | 'all') => Promise<void>
   allowNoMore: (project: string, id: string) => Promise<Session>
   /** What Hermes on this computer offers to think with. Hermes is started to be asked, the first time. */
-  listModels: (agent: 'hermes' | 'kimi') => Promise<Models>
+  listModels: (agent: 'hermes' | 'kimi' | 'claude') => Promise<Models>
   /** The model and the effort of a conversation, from its next turn on. Null gives the choice back to the agent. */
   tuneSession: (project: string, id: string, model: string | null, effort: string | null) => Promise<Session>
   revertChange: (project: string, id: string, index: number) => Promise<Session>

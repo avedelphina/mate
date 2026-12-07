@@ -5,6 +5,14 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## Unreleased
+
+### Added
+
+- Claude takes a model and a thinking effort from the choice under the message, as Hermes and Kimi do:
+  Fable, Opus, Sonnet or Haiku, and low to max. Until you choose, it uses what the `claude` command
+  starts with. It takes nothing from your Claude Code settings, as before.
+
 ## [0.45.0] - 2026-11-24
 
 ### Added

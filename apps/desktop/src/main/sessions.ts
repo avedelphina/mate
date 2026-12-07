@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { Acp, type Ask, type Door, type Models } from './acp'
-import { AGENTS, SSH, agentEnvironment, isHost, isModel, sshArgs, type AgentKind } from './agents'
+import { AGENTS, CLAUDE_EFFORTS, CLAUDE_MODELS, SSH, agentEnvironment, isHost, isModel, sshArgs, type AgentKind } from './agents'
 import { FILE_TYPES, PICTURE_TYPES, inCloudOnly, keptDisk, paneIsLocked, realInside, resolveInside } from './context'
 import { placeOf } from './contextIndex'
 import { readableFolders, referencesAsWords } from './references'
@@ -658,7 +658,8 @@ const offered = new Map<'hermes' | 'kimi', Promise<Models>>()
  * The models Hermes or Kimi on this computer offers. The agent is started for the question in a folder
  * that is nobody's, so it reads no context's instruction files, and it is sent away with the answer.
  */
-export function listModels(agent: 'hermes' | 'kimi' = 'hermes'): Promise<Models> {
+export function listModels(agent: 'hermes' | 'kimi' | 'claude' = 'hermes'): Promise<Models> {
+  if (agent === 'claude') return Promise.resolve({ current: '', all: CLAUDE_MODELS, efforts: CLAUDE_EFFORTS })
   if (agent !== 'hermes' && agent !== 'kimi') throw new Error('That agent offers no models.')
   const kept = offered.get(agent)
   if (kept) return kept
@@ -676,8 +677,8 @@ export function listModels(agent: 'hermes' | 'kimi' = 'hermes'): Promise<Models>
   return found
 }
 
-// ponytail: a model and an effort for Hermes and Kimi on this computer only. Claude and Codex take theirs
-// from their own settings, and an agent on another machine has other models than this one offers.
+// ponytail: a model and an effort for Claude, Hermes and Kimi on this computer only. Codex takes its own
+// from its settings, and an agent on another machine has other models than this one offers.
 /** Choose the model and the thinking effort of a conversation. Null gives the choice back to the agent. */
 export async function tuneSession(
   contextDir: string,
@@ -687,9 +688,9 @@ export async function tuneSession(
   effort: string | null
 ): Promise<Session> {
   const session = await loadSession(contextDir, project, id)
-  if ((session.agent !== 'hermes' && session.agent !== 'kimi') || session.host) throw new Error('Only Hermes and Kimi on this computer take a model from Mate.')
+  if (!['claude', 'hermes', 'kimi'].includes(session.agent) || session.host) throw new Error('Only Claude, Hermes and Kimi on this computer take a model from Mate.')
   if (model !== null && !isModel(model)) throw new Error('That is not a model.')
-  if (effort !== null && !EFFORTS.includes(effort)) throw new Error('That is not a thinking effort.')
+  if (effort !== null && !(session.agent === 'claude' ? CLAUDE_EFFORTS : EFFORTS).includes(effort)) throw new Error('That is not a thinking effort.')
   session.model = model ?? undefined
   session.effort = effort ?? undefined
   await saveSession(contextDir, session)

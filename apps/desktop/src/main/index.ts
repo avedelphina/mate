@@ -1454,7 +1454,7 @@ app.whenReady().then(() => {
   ipcMain.handle('session:allow-off', (event, project: string, id: string) => allowNoMore(requireContext(event), String(project), String(id)))
 
   // The reader opened the choice of model. The agent is asked what it offers, once for each run of the app.
-  ipcMain.handle('session:models', (event, agent: 'hermes' | 'kimi') => (requireContext(event), listModels(agent)))
+  ipcMain.handle('session:models', (event, agent: 'hermes' | 'kimi' | 'claude') => (requireContext(event), listModels(agent)))
 
   ipcMain.handle('session:tune', async (event, project: string, id: string, model: unknown, effort: unknown) => {
     const contextDir = requireContext(event)

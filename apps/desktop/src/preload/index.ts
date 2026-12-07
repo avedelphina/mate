@@ -149,7 +149,7 @@ contextBridge.exposeInMainWorld('mate', {
   stopTurn: (id: string) => ipcRenderer.invoke('session:stop', id),
   answerAsk: (id: string, ask: string, allow: boolean, choice?: string, scope?: 'kind' | 'all') => ipcRenderer.invoke('session:answer', id, ask, allow, choice, scope),
   allowNoMore: (project: string, id: string) => ipcRenderer.invoke('session:allow-off', project, id),
-  listModels: (agent: 'hermes' | 'kimi') => ipcRenderer.invoke('session:models', agent),
+  listModels: (agent: 'hermes' | 'kimi' | 'claude') => ipcRenderer.invoke('session:models', agent),
   tuneSession: (project: string, id: string, model: string | null, effort: string | null) =>
     ipcRenderer.invoke('session:tune', project, id, model, effort),
   revertChange: (project: string, id: string, index: number) => ipcRenderer.invoke('session:revert', project, id, index),

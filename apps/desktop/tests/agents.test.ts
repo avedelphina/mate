@@ -8,7 +8,7 @@ import test from 'node:test'
 import { AGENTS, SSH, addable, discoverAgents, sshArgs } from '../src/main/agents.ts'
 import { addComment, writeNote } from '../src/main/context.ts'
 import { changesSince, fingerprints, put, takeSnapshot } from '../src/main/guard.ts'
-import { compare, judge, listAllSessions, listSessions, deleteSession, loadSession, pinSession, pruneEmptySessions, revertChange, sendMessage, settleHeld, startSession } from '../src/main/sessions.ts'
+import { compare, judge, listAllSessions, listModels, listSessions, deleteSession, loadSession, pinSession, pruneEmptySessions, revertChange, sendMessage, settleHeld, startSession } from '../src/main/sessions.ts'
 import { isParallel, isTrusted, keepTrustIn, setParallel, setTrusted } from '../src/main/trust.ts'
 import { copyOf, keepCopiesIn } from '../src/main/copies.ts'
 
@@ -25,7 +25,7 @@ async function context(): Promise<string> {
   return root
 }
 
-test('each agent is asked to plan first, and its output is read as the same events', () => {
+test('each agent is asked to plan first, and its output is read as the same events', async () => {
   const turn = { cwd: '/c/projects/p', contextDir: '/c', resume: null, mayWrite: false }
   assert.deepEqual(AGENTS.claude.args(turn).slice(4, 6), ['--permission-mode', 'plan'])
   // On a copy, Claude may read the context and may not edit it: the real path is named in a rule that refuses editing.
@@ -38,6 +38,12 @@ test('each agent is asked to plan first, and its output is read as the same even
   assert.equal(withReference[withReference.indexOf('--disallowedTools') + 1], 'Edit(//outside/antifragile/**)')
   assert.ok(AGENTS.claude.args({ ...turn, mayWrite: true, resume: 'abc' }).join(' ').includes('acceptEdits'))
   assert.deepEqual(AGENTS.claude.args({ ...turn, resume: 'abc' }).slice(-2), ['--resume', 'abc'])
+  // The reader's choice of model and effort goes on the command line; a value that is not one does not.
+  const tuned = AGENTS.claude.args({ ...turn, model: 'opus', effort: 'high' }).join(' ')
+  assert.ok(tuned.includes('--model opus') && tuned.includes('--effort high'))
+  const refused = AGENTS.claude.args({ ...turn, model: '--yolo', effort: 'ultra' }).join(' ')
+  assert.ok(!refused.includes('--model') && !refused.includes('--effort'))
+  assert.deepEqual((await listModels('claude')).all.map((each) => each.id), ['fable', 'opus', 'sonnet', 'haiku'])
   assert.ok(AGENTS.codex.args(turn).includes('read-only'))
   assert.deepEqual(AGENTS.codex.args({ ...turn, mayWrite: true, resume: 'abc' }).slice(-3), ['resume', 'abc', '-'])
   assert.deepEqual(AGENTS.hermes.args(turn).slice(-2), ['-t', 'file'])

@@ -200,8 +200,8 @@ test('the reader chooses the model and the effort of a conversation with Hermes'
     const session = await startSession(root, 'review', 'hermes')
     await assert.rejects(tuneSession(root, 'review', session.id, '--yolo', null), /not a model/)
     await assert.rejects(tuneSession(root, 'review', session.id, null, 'hardest'), /not a thinking effort/)
-    const claude = await startSession(root, 'review', 'claude')
-    await assert.rejects(tuneSession(root, 'review', claude.id, 'shop:big/model-1', null), /Only Hermes/)
+    const codex = await startSession(root, 'review', 'codex')
+    await assert.rejects(tuneSession(root, 'review', codex.id, 'shop:big/model-1', null), /Only Claude, Hermes/)
 
     // The agent that stays is told the model once, before its first turn with it.
     await tuneSession(root, 'review', session.id, 'shop:big/model-1', 'low')
