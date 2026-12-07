@@ -710,12 +710,16 @@ test('the window, on the example context: a comment into the file, the tree, a p
 
     // The conversation with the agent can have the page. Nothing is trusted, and no agent is started here.
     await app.press('.margin .tabs button', 'Chat')
-    await app.press('.margin .talk-head button', '‹ Sessions')
-    await app.until(`!!document.querySelector('.margin .invite')`, 'the agents to invite, in the list of sessions')
+    // Its head stays at the top while it scrolls, and the box to write in at its foot, so neither covers what is said.
+    assert.equal(await app.page(`getComputedStyle(document.querySelector('.margin .talk-head')).position`), 'sticky')
+    assert.equal(await app.page(`!!document.querySelector('.margin .chat > .dock > .composer')`), true)
+    await app.page(`document.querySelector('.margin .talk-head button[aria-label="Open the conversation in the page"]').click()`)
+    await app.until(`!!document.querySelector('.center .talk-page .talk-head')`, 'the conversation on the page')
+    await app.page(`document.querySelector('.center .talk-head button[aria-label="Back to the sessions"]').click()`)
+    await app.until(`!!document.querySelector('.center .talk-page .invite')`, 'the agents to invite, on the page')
+    // What holds for every agent in the context is folded under the list, in a few words.
+    assert.match(await app.page<string>(`document.querySelector('.rules > summary').textContent`), /^This context: not trusted/)
     assert.match(await app.page<string>(`document.querySelector('.trust').textContent`), /This context is not trusted/)
-    await app.press('.margin .tabs button', 'Chat')
-    await app.press('.talk-move button', 'Open in the page')
-    await app.until(`!!document.querySelector('.center .talk-page .invite')`, 'the conversation on the page')
     assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review', 'Notes', 'Sessions', 'deadlines*', 'Reading list', 'tasks', 'workflow', ''])
 
     // Kept private, the context lets no agent in. That asks nothing, and is kept in the app's own data, not in the folder.
@@ -865,7 +869,8 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await keep('From kit', 'this-project-session', 'Start from the template')
     await app.press('.margin .tabs button', 'Sessions')
     await app.until(`[...document.querySelectorAll('.session .title')].some((each) => each.textContent === 'Compare this with the other project')`, 'the session of the other project, in the list')
-    assert.deepEqual(await app.page(names('.session-project')), ['From kit · open', 'document-review', 'sibling'])
+    // The open project first, then the others by the conversation last spoken in: sibling's was written just now.
+    assert.deepEqual(await app.page(names('.session-project')), ['From kit · open', 'sibling', 'document-review'])
     await app.page(`[...document.querySelectorAll('.session')].find((each) => each.textContent.includes('Compare this with the other project')).click()`)
     await app.until(`document.querySelector('.row.project.active')?.textContent === 'sibling'`, 'the other project, open')
     await app.until(`[...document.querySelectorAll('.margin .said.you')].some((each) => each.textContent.trim() === 'Compare this with the other project')`, 'its session, open in the chat')

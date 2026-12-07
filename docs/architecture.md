@@ -1649,6 +1649,21 @@ conversation on the page, the margin is free for a pane beside it. A
 project with no draft opens with the conversation on the page. Picking a
 file puts that file on the page and the conversation back in the margin.
 
+The head of a conversation (the way back, what was first asked, who may do
+what, and the move to the page) stays at the top while it scrolls, and the
+box to write in stays at the foot. A plan waiting for approval is said in a
+bar over the box. The conversation follows its end while the reader is at
+the end, however late an answer is drawn; scrolled up to read, it stays
+where they are. The browser's scroll anchoring is off there, or it would
+read the growth as the reader moving.
+
+The Sessions tab starts a conversation first: the agents, and where one
+works, folded. Then the sessions, by when each was last spoken in (the time
+of its file, and now while it works), and the open project's first. What
+holds for every agent in the context, trust, several projects at once,
+privacy and the endpoint, is folded at the foot, open while a private
+context lets no agent in.
+
 A file the agent names in its answer opens from there, when the name is
 written as code and names exactly one file of the open project: by its
 path from the project, by its path from the context, or by its name

@@ -150,6 +150,8 @@ export type SessionRow = {
   agent: AgentKind | null
   host: string | null
   created: string
+  /** When something last happened in it. The list is in this order. */
+  last: string
   running: boolean
   planApproved: boolean
   title: string | null

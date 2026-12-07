@@ -148,6 +148,24 @@ test('the sessions of every project are listed together, and one that is only in
   }
 })
 
+test('the sessions are listed by when they were last spoken in, not by when they began', async () => {
+  const root = await context()
+  try {
+    await mkdir(path.join(root, 'projects/other'), { recursive: true })
+    const older = await startSession(root, 'review', 'hermes')
+    const newer = await startSession(root, 'other', 'hermes')
+    assert.ok(newer.created >= older.created)
+    const at = (project: string, id: string, when: Date) => utimes(path.join(root, '.sessions', project, id, 'session.json'), when, when)
+    await at('other', newer.id, new Date(Date.now() - 86400e3))
+    await at('review', older.id, new Date())
+    const rows = await listAllSessions(root)
+    assert.deepEqual(rows.map((row) => row.id), [older.id, newer.id])
+    assert.ok(rows[0].last > rows[1].last)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('a poisoned session file cannot make Revert or Approve write outside the context', async () => {
   const root = await context()
   try {

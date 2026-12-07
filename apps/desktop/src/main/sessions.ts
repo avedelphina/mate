@@ -370,6 +370,8 @@ export type SessionRow = {
   agent: Invited | null
   host: string | null
   created: string
+  /** When something last happened in it: now while it works, else when its file was last written. */
+  last: string
   running: boolean
   planApproved: boolean
   /** What the reader first said, or null when nothing was, or the file is in the cloud. */
@@ -393,7 +395,7 @@ export const isEmpty = (session: Session): boolean =>
 /** The words of a conversation, cut at 20,000 characters. */
 const said = (session: Session): string => session.messages.map((message) => message.text).join('\n').slice(0, 20000)
 
-/** Every session of every project, newest first. Read side by side, and none is changed by being listed. */
+/** Every session of every project, the one last spoken in first. Read side by side, and none is changed by being listed. */
 export async function listAllSessions(contextDir: string): Promise<SessionRow[]> {
   const root = path.join(contextDir, '.sessions')
   const rows: Promise<SessionRow | null>[] = []
@@ -407,7 +409,7 @@ export async function listAllSessions(contextDir: string): Promise<SessionRow[]>
           if (!info) return null
           const live = turns.get(id)?.session
           if (!live && inCloudOnly(info)) {
-            return { id, project, agent: null, host: null, created: info.mtime.toISOString(), running: false, planApproved: false, title: null, cloud: true }
+            return { id, project, agent: null, host: null, created: info.mtime.toISOString(), last: info.mtime.toISOString(), running: false, planApproved: false, title: null, cloud: true }
           }
           const session = live ?? (JSON.parse(await readFile(file, 'utf8')) as Session)
           return {
@@ -416,6 +418,8 @@ export async function listAllSessions(contextDir: string): Promise<SessionRow[]>
             agent: session.agent,
             host: session.host ?? null,
             created: session.created,
+            // ponytail: the file's time, which a pin or a change of model also moves. A time on each message would be exact.
+            last: live ? new Date().toISOString() : info.mtime.toISOString(),
             running: Boolean(live),
             planApproved: session.planApproved,
             title: session.messages.find((message) => message.role === 'you')?.text ?? null,
@@ -430,7 +434,7 @@ export async function listAllSessions(contextDir: string): Promise<SessionRow[]>
       )
     }
   }
-  return (await Promise.all(rows)).filter((row) => row !== null).sort((a, b) => b.created.localeCompare(a.created))
+  return (await Promise.all(rows)).filter((row) => row !== null).sort((a, b) => b.last.localeCompare(a.last))
 }
 
 /** Keep a conversation at the top of the list, or let it go back. */

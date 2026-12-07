@@ -350,12 +350,15 @@ mark.pending, mark.found { background: var(--mark-pending); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chips button { padding: 1px 9px; color: var(--soft); font-size: 12px; }
 /* The conversation's box: a card that floats at the foot of the margin, with the text at reading size. */
-.composer.talk { margin: 10px 4px 12px; padding: 10px 12px 8px; border-radius: 16px; background: var(--card); box-shadow: var(--lift); }
-.composer.talk:focus-within { box-shadow: var(--float); }
+.composer.talk { margin: 0; padding: 10px 12px 8px; border-radius: 16px; background: var(--card); box-shadow: var(--float); }
+.composer.talk:focus-within { box-shadow: var(--float), 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .composer.talk textarea { font: 14px/1.5 var(--ui); }
-.composer footer { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+/* What goes with the message at the start, what is done with it at the end. In a narrow margin the end wraps under, whole. */
+.composer footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; align-items: center; margin-top: 6px; }
 .composer footer > :first-child { margin-right: auto; }
 .composer footer button { flex: none; white-space: nowrap; }
+.composer footer .with { display: flex; align-items: center; gap: 2px; min-width: 0; margin-left: -6px; }
+.composer footer .with .tool { width: 28px; height: 28px; border-radius: 8px; color: var(--soft); }
 /* The model and the effort of a conversation. The list opens above the line it is chosen on. */
 /* When there is no room, the name of the model gives way, and the effort and the arrow stay. */
 .composer footer .tune { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; max-width: 260px; padding: 2px 8px; white-space: pre; font-size: 12px; anchor-name: --tune; }
@@ -412,8 +415,8 @@ mark.pending, mark.found { background: var(--mark-pending); }
 del { background: var(--warn-bg); }
 ins { background: var(--ok-bg); text-decoration: none; }
 /* A quiet button among words is a link of the app: the accent, no box, on the edge of the words. */
-.links > button.quiet, .margin .scroll > button.quiet, .margin .hint > button.quiet, .talk-move > button.quiet { height: auto; padding: 0; margin: 2px 14px 2px 0; border-radius: 0; color: var(--accent); }
-:is(.links, .margin .scroll, .margin .hint, .talk-move) > button.quiet:hover:not(:disabled) { background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.links > button.quiet, .margin .scroll > button.quiet, .margin .hint > button.quiet { height: auto; padding: 0; margin: 2px 14px 2px 0; border-radius: 0; color: var(--accent); }
+:is(.links, .margin .scroll, .margin .hint) > button.quiet:hover:not(:disabled) { background: none; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .note { font-size: 14px; white-space: pre-wrap; overflow-wrap: break-word; }
 .pill { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 99px; background: var(--ok-bg); color: var(--accent); font-size: 11px; font-weight: 500; }
 .pill.warn { background: var(--warn-bg); color: var(--warn); }
@@ -466,21 +469,20 @@ details .prose h2, details .prose h3, .pane h2, .pane h3 { font-size: 1em; }
 .endpoint input { display: block; width: 100%; margin-top: 3px; color: var(--ink); font-size: 12px; }
 .endpoint form span { display: flex; gap: 8px; }
 /* The conversation, when it has the page: the same parts with room to read. */
-.talk-move { margin: 0 0 4px; text-align: right; }
-.talk-move button { padding: 2px 8px; font-size: 12px; }
-.talk-page { padding-top: 12px; padding-bottom: 24px; font: 13px/1.5 var(--ui); }
-.talk-page .said { margin-bottom: 18px; }
+.talk-page { padding-top: 0; padding-bottom: 24px; font: 13px/1.5 var(--ui); }
 .talk-page .said .prose { font: 16px/1.65 var(--read); }
-.talk-page .said.you { max-width: 75%; font-size: 14px; }
+.talk-page .said.you { max-width: 75%; }
 .margin h3 { margin: 18px 0 6px; }
 .talk-page h3 { margin: 18px 8px 6px; }
 h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 /* A session in the list: a dot for where it stands, what was first said, and who it is with. */
-.session { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 9px; align-items: center; padding: 7px 10px; border-radius: 8px; white-space: normal; }
+/* A session in the list, as a message in Mail: what was asked, when it was last spoken in, and under them who and how. */
+.session { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 1px; align-items: center; padding: 7px 10px; border-radius: 8px; white-space: normal; }
 .session:hover { background: var(--tint); }
-.session .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.session .meta { grid-column: 2; }
-.session.active { background: var(--tint); }
+.session .title { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.session .when { color: var(--soft); font-size: 11px; font-variant-numeric: tabular-nums; }
+.session .meta { grid-column: 2 / 4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session.active { background: var(--chosen); }
 .session-project { margin: 10px 10px 2px; }
 .dot { width: 7px; height: 7px; box-sizing: border-box; border: 1.5px solid var(--soft); border-radius: 50%; }
 .dot.on { border-color: var(--accent); background: var(--accent); }
@@ -490,12 +492,29 @@ h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 .door summary { font-weight: 500; }
 .door p { margin: 8px 0 4px; color: var(--soft); }
 .door pre { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--hover); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
-.talk-head { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 0.5px solid var(--line); }
-.talk-head button { padding: 2px 8px; }
+/* The head of a conversation stays at the top while it scrolls: back, what it is about, and the move to the page. */
+.talk-head { position: sticky; top: -4px; z-index: 2; display: flex; align-items: center; gap: 4px; margin: -4px -12px 16px; padding: 8px 8px 8px 6px; background: var(--rail); box-shadow: inset 0 -0.5px 0 var(--line); }
+.talk-head .what { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.talk-head strong, .talk-head .what .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-head strong { font-size: 13px; font-weight: 600; }
+.talk-head .what .meta { font-size: 11px; }
+.talk-head .tool { width: 28px; height: 28px; border-radius: 8px; color: var(--soft); }
+.talk-page .talk-head { margin: 0 0 20px; padding: 10px 0 8px; background: var(--page); }
+/* The box to write in, at the foot. What scrolls under it fades out rather than shows through. */
+.dock { position: sticky; bottom: 0; z-index: 2; margin: 16px -12px 0; padding: 14px 12px 12px; background: linear-gradient(to bottom, transparent, var(--rail) 14px); }
+.talk-page .dock { margin-inline: 0; padding-inline: 0; background: linear-gradient(to bottom, transparent, var(--page) 14px); }
+.dock .error { margin-bottom: 8px; }
+.plan-ready { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1.5px var(--mark-active), var(--lift); font-size: 12px; }
+.plan-ready span { flex: 1; min-width: 0; color: var(--soft); }
+.plan-ready button { flex: none; white-space: nowrap; }
+:is(.scroll, .talk-page):has(.dock) { padding-bottom: 0; }
+/* The conversation follows its end itself (Agent.tsx). The browser keeping the view still as it grows would undo that. */
+.scroll:has(.chat) { overflow-anchor: none; }
 /* One message per block, with air between turns: the reader's words in a bubble, the agent's as prose. */
-.said { margin: 0 0 22px; }
+.said { margin: 0 0 24px; }
 .said p { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; }
-.said.you { margin: 0 0 22px; padding: 10px 14px; border-radius: 12px; background: var(--card); box-shadow: var(--edge); }
+/* The reader's words on the right, on a tint of the accent; the agent's on the paper, as a page. */
+.said.you { width: fit-content; max-width: 85%; box-sizing: border-box; margin: 0 0 24px auto; padding: 8px 13px; border-radius: 14px 14px 4px 14px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); font-size: 14px; line-height: 1.5; }
 .said.you.waiting { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .said.you.waiting .meta { margin-top: 4px; }
 .said.mate { padding: 8px 12px; border-radius: 12px; background: var(--warn-bg); color: var(--warn); font-size: 12px; }
@@ -506,8 +525,11 @@ h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 .said .prose h1, .said .prose h2, .said .prose h3 { font-size: 1.05em; margin-top: 1em; }
 .said .prose p { margin: 0 0 0.8em; }
 .said .prose > :last-child { margin-bottom: 0; }
+/* The margin is narrow: code wraps, and a wide table scrolls on its own, so neither cuts the words off. */
+.said .prose pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.said .prose .table { display: block; max-width: 100%; overflow-x: auto; }
 /* The steps of a turn are one quiet grey line that opens into a list, not a block in the way of the answer. */
-.steps { margin: 0 0 8px; color: var(--soft); font-size: 12px; }
+.steps { margin: 0 0 8px; padding: 0; border: 0; color: var(--soft); font-size: 12px; }
 .steps summary { display: flex; align-items: center; gap: 6px; width: fit-content; padding: 2px 0; cursor: pointer; list-style: none; }
 .steps summary::-webkit-details-marker { display: none; }
 .steps summary::before { content: ''; flex: none; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform 0.15s; }
@@ -517,9 +539,11 @@ h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 .steps p.aside { margin: 6px 0 6px 12px; font: 12px/1.5 var(--read); color: var(--soft); }
 .working { display: flex; align-items: center; gap: 7px; margin: 0 0 14px; }
 .working::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: working 1.2s ease-in-out infinite; }
-.decide { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1px var(--warn), var(--lift); }
-.decide p { margin: 0 0 8px; }
-.decide p:last-child { display: flex; gap: 6px; margin: 0; }
+/* What waits for the reader: a card ringed in the colour of a comment being looked at, not of a mistake. */
+.decide { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--card); box-shadow: 0 0 0 1.5px var(--mark-active), var(--lift); }
+.decide p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.decide p:last-child { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.decide button { white-space: nowrap; }
 .decide pre { max-height: 12em; margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--hover); font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
 .changed { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 6px; padding: 6px 10px; border-radius: 12px; background: var(--card); box-shadow: var(--lift); color: var(--soft); font-size: 12px; }
 /* What a change is: the lines taken out and the lines put in. */
@@ -533,8 +557,6 @@ h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 .changes { margin-top: 8px; padding-top: 0; border-top: 0; }
 .changes > summary { cursor: pointer; font-size: 13px; }
 .margin code, .talk-page code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
-.talk { position: sticky; bottom: 0; margin-top: 12px; border-radius: 16px; background: var(--card); box-shadow: var(--float), 0 28px 0 var(--rail); }
-.talk-page .talk { box-shadow: var(--float), 0 28px 0 var(--page); }
 
 /* A question on the page: passages grouped by document, each the text of its file. */
 .center > [hidden] { display: none; }
@@ -660,8 +682,14 @@ h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 .preview .diagram-source { display: none; }
 
 .session-row { position: relative; }
-.session-row .more { position: absolute; top: 6px; right: 6px; opacity: 0; padding: 0 8px; }
+.session-row .more { position: absolute; top: 5px; right: 6px; opacity: 0; }
 .session-row:hover .more, .session-row .more:focus-visible { opacity: 1; }
+.session-row:hover .when, .session-row:focus-within .when { visibility: hidden; }
+/* A new conversation: the agents, and where they work, folded. What holds for every agent is folded at the foot. */
+.start .invite { margin: 0 0 6px; }
+.start .fold { margin-top: 6px; padding-top: 0; border-top: 0; }
+.fold > summary { font-weight: 500; }
+.margin .search[type='search'] { margin: 0 0 8px; }
 .only-mate { display: block; margin: 4px 0; }
 
 .whatsnew { width: min(560px, calc(100vw - 48px)); max-height: min(620px, 80vh); margin: 10vh auto 0; padding: 22px 24px 16px; border: 0; border-radius: 18px; background: var(--glass); color: var(--ink); box-shadow: var(--float); -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8); font: 13px/1.55 var(--ui); }

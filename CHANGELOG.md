@@ -39,6 +39,14 @@ then, minor versions may change behaviour.
   rows in the rail, like Intents and Principles. A button among words, such as *Add a note* or *Show
   in Finder*, is a link. The open files' tabs lost a stray box, the settings keep a width to be read
   at, and a selection waiting for a comment is tinted green, not blue.
+- Sessions are listed by when they were last spoken in, not when they began, with the time as Mail
+  shows it. A new conversation is at the top of the Sessions tab; trust, privacy and the endpoint are
+  folded at its foot, in one line that says how they stand.
+- The chat reads more easily and no longer covers itself. Its head, with what was asked, stays at the
+  top, and the box to write in at the foot, with nothing showing under it. It follows the answer while
+  you are at the end, and stays put when you scroll up to read. Your words are on the right; code wraps
+  in the margin and a wide table scrolls. A plan waiting for you is a bar over the box, and a change
+  waiting for you is ringed in yellow, not red. Pictures and files are added from two small buttons.
 
 ## [0.45.0] - 2026-11-24
 

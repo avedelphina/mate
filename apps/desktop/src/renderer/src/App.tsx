@@ -3279,7 +3279,6 @@ export function App() {
           {view && shown === 'sessions' && <div ref={setListSlot} />}
           {view && shown === 'agent' && (
             <>
-              <p className="meta talk-move"><button className="quiet" onClick={toPage}>Open in the page</button></p>
               <div ref={setMarginSlot} />
             </>
           )}
@@ -3413,6 +3412,7 @@ export function App() {
           onChanged={() => window.mate.openProject(view.project, view.file ?? undefined).then(setView, () => {})}
           into={onPage ? pageSlot : shown === 'agent' ? marginSlot : null}
           page={onPage}
+          onMove={toPage}
           listInto={shown === 'sessions' ? listSlot : null}
           wanted={wantedSession}
           onWanted={() => setWantedSession(null)}
