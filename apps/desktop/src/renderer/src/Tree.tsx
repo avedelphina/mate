@@ -19,6 +19,8 @@ export function Tree(props: {
   base?: string
   current: string | null
   onOpen: (path: string) => void
+  /** A double click on a file: the tab it opened in is kept, not replaced by the next file. */
+  onKeep?: (path: string) => void
   onReveal: (path: string) => void
   /** The folder that starts unfolded: in a project, its drafts. */
   unfolded?: string
@@ -38,7 +40,7 @@ export function Tree(props: {
   /** The pictures the reader gave to folders, by path from the project: one of Mate's, or an emoji. */
   icons?: Record<string, string>
 }) {
-  const { paths, folders = [], base = '', current, onOpen, onReveal, unfolded = 'draft', onMove, onNewDraft, onNewFile, draftsIn = 'draft/', final = [], onMenu, folderIcon, icons } = props
+  const { paths, folders = [], base = '', current, onOpen, onKeep, onReveal, unfolded = 'draft', onMove, onNewDraft, onNewFile, draftsIn = 'draft/', final = [], onMenu, folderIcon, icons } = props
   const menu = (full: string, folder: boolean) => (onMenu ? onRightClick(() => onMenu(full, folder)) : {})
   const manager = document.documentElement.dataset.platform === 'mac' ? 'Finder' : 'the file manager'
   const isFile = (name: string) => paths.includes(base + name)
@@ -66,6 +68,7 @@ export function Tree(props: {
                 className={`${current === full ? 'row active' : markdown || isTwinned(name) ? 'row' : 'row other'}${final.includes(full) ? ' final' : ''}`}
                 title={final.includes(full) ? 'Final: the finished document of this project' : markdown ? undefined : isTwinned(name) ? 'Mate reads its text.' : `A file of text opens to be reviewed, its comments kept beside it. Any other is shown with what can be done with it, or in ${manager}.`}
                 onClick={() => (markdown ? onOpen(full) : onReveal(full))}
+                onDoubleClick={() => markdown && onKeep?.(full)}
               >
                 <Icon name={fileIcon(full)} />
                 {name}
@@ -96,7 +99,7 @@ export function Tree(props: {
                   </button>
                 )}
               </summary>
-              <Tree paths={paths.filter((each) => each.startsWith(`${full}/`))} folders={folders.filter((each) => each.startsWith(`${full}/`))} base={`${full}/`} current={current} onOpen={onOpen} onReveal={onReveal} unfolded={unfolded} onMove={onMove} onNewDraft={onNewDraft} onNewFile={onNewFile} draftsIn={draftsIn} final={final} onMenu={onMenu} folderIcon={folderIcon} icons={icons} />
+              <Tree paths={paths.filter((each) => each.startsWith(`${full}/`))} folders={folders.filter((each) => each.startsWith(`${full}/`))} base={`${full}/`} current={current} onOpen={onOpen} onKeep={onKeep} onReveal={onReveal} unfolded={unfolded} onMove={onMove} onNewDraft={onNewDraft} onNewFile={onNewFile} draftsIn={draftsIn} final={final} onMenu={onMenu} folderIcon={folderIcon} icons={icons} />
             </details>
           </li>
         )

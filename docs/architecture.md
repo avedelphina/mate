@@ -987,6 +987,11 @@ folder only. A path that is no longer in the project's files is not shown. The p
 `openFile` or `openOther`, as a click in the tree does, so nothing about a file changes. The state of the
 page (scroll, selection) is not kept for a tab.
 
+A file opened by a click is a *preview*, as in VS Code: its tab is in italics, and the next file opened by
+a click takes its place. A double click on the tab or on the row in the tree keeps it, and so does typing
+in it. The tab that is the preview is kept with the paths (`{ paths, preview }`; an earlier version kept
+the list alone, and it is still read).
+
 A folder can be pinned above the files of a project (*Pin to the Top* in its menu). The pins are kept in
 the context's private folder, `.mate/projects/NAME/pins.json`, as a list of paths from the project, and not
 in the project (rule 14). `readPins` keeps only what is a path of the project, `setPin` pins only a folder

@@ -1993,36 +1993,49 @@ export function App() {
   const inTree = reading ? (reading.project === project ? reading.path.split('/').slice(2).join('/') : null) : file && (outside ? file.replace(/^\//, '') : `${view?.draftsIn ?? ''}${file}`)
   // The files open in this project, one tab each. They are kept in the window's own storage, for this context and project.
   const tabKey = contextDir && view ? `mate.tabs:${contextDir}:${view.project}` : null
-  const [tabs, setTabs] = useState<{ key: string | null; paths: string[] }>({ key: null, paths: [] })
-  const setTabPaths = (paths: string[]) => {
-    setTabs({ key: tabKey, paths })
+  // As in VS Code, a file opened by a click is a preview: it takes the place of the last preview, and stays only when kept.
+  // It is kept by a double click on its tab or its row, or by typing in it.
+  const [tabs, setTabs] = useState<{ key: string | null; paths: string[]; preview: string | null }>({ key: null, paths: [], preview: null })
+  const setTabPaths = (paths: string[], preview: string | null = tabs.preview) => {
+    setTabs({ key: tabKey, paths, preview })
     try {
-      if (tabKey) localStorage.setItem(tabKey, JSON.stringify(paths))
+      if (tabKey) localStorage.setItem(tabKey, JSON.stringify({ paths, preview }))
     } catch {
       /* The tabs are only a convenience. */
     }
   }
   useEffect(() => {
     let paths: string[] = []
+    let preview: string | null = null
     try {
       const kept: unknown = JSON.parse((tabKey && localStorage.getItem(tabKey)) || '[]')
-      if (Array.isArray(kept)) paths = kept.filter((each): each is string => typeof each === 'string').slice(0, 30)
+      // An earlier version kept the paths alone, as a list.
+      const list = Array.isArray(kept) ? kept : (kept as { paths?: unknown } | null)?.paths
+      if (Array.isArray(list)) paths = list.filter((each): each is string => typeof each === 'string').slice(0, 30)
+      const was = !Array.isArray(kept) ? (kept as { preview?: unknown } | null)?.preview : null
+      if (typeof was === 'string' && paths.includes(was)) preview = was
     } catch {
       /* None kept. */
     }
-    setTabs({ key: tabKey, paths })
+    setTabs({ key: tabKey, paths, preview })
   }, [tabKey])
   useEffect(() => {
-    if (tabKey === null || tabs.key !== tabKey || !inTree || tabs.paths.includes(inTree)) return
-    setTabPaths([...tabs.paths, inTree].slice(-30))
-  }, [inTree, tabKey, tabs.key])
+    if (tabKey === null || tabs.key !== tabKey || !inTree) return
+    if (tabs.paths.includes(inTree)) {
+      // Typing in a preview keeps it.
+      if (typing !== null && tabs.preview === inTree) setTabPaths(tabs.paths, null)
+      return
+    }
+    setTabPaths([...tabs.paths.filter((each) => each !== tabs.preview), inTree].slice(-30), inTree)
+  }, [inTree, tabKey, tabs.key, typing === null])
+  const keepTab = (path: string) => tabs.preview === path && setTabPaths(tabs.paths, null)
   // A file that is gone, or moved, has no tab.
   const shownTabs = tabs.key === tabKey && view ? tabs.paths.filter((each) => view.files.includes(each)) : []
   const openTab = (path: string) => (/\.md$/i.test(path) ? openFile(path) : openOther(path))
   function closeTab(path: string) {
     const at = shownTabs.indexOf(path)
     const rest = shownTabs.filter((each) => each !== path)
-    setTabPaths(tabs.paths.filter((each) => each !== path))
+    setTabPaths(tabs.paths.filter((each) => each !== path), tabs.preview === path ? null : tabs.preview)
     // The tab of the page closes: the page goes to the tab beside it.
     if (path === inTree && rest.length > 0) openTab(rest[Math.min(at, rest.length - 1)])
   }
@@ -2044,6 +2057,7 @@ export function App() {
       onNewFile={(folder) => (setNamingIn(`/${folder}`), setNaming(''))}
       current={inTree}
       onOpen={openFile}
+      onKeep={keepTab}
       onReveal={openOther}
       onMenu={(path, folder) => [
         ...(folder ? [{ label: 'Set Icon…', run: () => setIconing({ folder: path, value: folderIcons[path] && !isBuiltIn(folderIcons[path]) ? folderIcons[path] : '' }) }] : []),
@@ -2716,7 +2730,7 @@ export function App() {
             </span>
           )}
         </header>
-        {!(inquiry !== null || settingsOpen || historyPath !== null || pullsOpen || centre !== null) && <Tabs paths={shownTabs} current={inTree} onOpen={openTab} onClose={closeTab} />}
+        {!(inquiry !== null || settingsOpen || historyPath !== null || pullsOpen || centre !== null) && <Tabs paths={shownTabs} current={inTree} preview={tabs.preview} onOpen={openTab} onKeep={keepTab} onClose={closeTab} />}
         <div className="scroll" hidden={inquiry !== null || settingsOpen || historyPath !== null || pullsOpen || centre !== null}>
           {/* A file the reader is deciding about. It leaves by one of the exits. There is no exit where it is just remembered. */}
           {/* The card of a reference a [[link]] named. It is outside the context, so it is shown where it lies and never opened here. */}

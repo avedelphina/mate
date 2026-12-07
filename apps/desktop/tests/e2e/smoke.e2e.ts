@@ -295,16 +295,23 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`[...document.querySelectorAll('.projects .tree .row')].some((each) => each.textContent === 'material.md')`, 'the material in the tree')
     await app.press('.projects .tree .row', 'material.md')
     await app.until(`document.querySelector('.center .bar')?.textContent.includes('material.md') && !!document.querySelector('.page')`, 'the material open for review')
+    // A file opened by a click is a preview, and the next one takes its place. A double click keeps it.
+    const keepTab = (name: string) => app.page(`[...document.querySelectorAll('.projects .tree .row')].find((each) => each.textContent === ${JSON.stringify(name)}).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
+    await keepTab('material.md')
     assert.equal(await app.page(`[...document.querySelectorAll('.center .bar button')].map((each) => each.textContent.trim()).join()`), 'Open in editor,Chat about this,Edit,Tags…,Properties…,Linked from…')
     await span('collector', 'collector')
     await note('Which port?')
     assert.equal(await readFile(path.join(project, 'material.md'), 'utf8'), material, 'the file is as it was')
     assert.match(await readFile(path.join(context, '.mate/projects/document-review/material.md.comments.md'), 'utf8'), /Which port\?/)
+    await app.press('.projects .tree .row', 'intents.md')
+    await app.until(`document.querySelector('.center .bar').textContent.includes('intents.md')`, 'the intents')
+    await keepTab('intents.md')
     await app.press('.projects .tree .row', 'document.md')
     await app.until(`document.querySelector('.center .bar').textContent.includes('document.md')`, 'the draft again')
 
     // The files that were open are tabs. A tab opens its file, and its cross closes it and goes to the one beside it.
     await app.until(`document.querySelector('.doc-tab.active')?.textContent.includes('document.md') && [...document.querySelectorAll('.doc-tab')].some((each) => each.textContent.includes('material.md'))`, 'the open files as tabs')
+    assert.deepEqual(await app.page(`[...document.querySelectorAll('.doc-tab.preview')].map((each) => each.textContent)`), ['document.md'], 'the file that was not kept is the preview')
     await app.page(`[...document.querySelectorAll('.doc-tab button[role=tab]')].find((each) => each.textContent === 'material.md').click()`)
     await app.until(`document.querySelector('.center .bar')?.textContent.includes('material.md')`, 'the material, by its tab')
     await app.page(`[...document.querySelectorAll('.doc-tab')].find((each) => each.textContent === 'material.md').querySelector('.close').click()`)

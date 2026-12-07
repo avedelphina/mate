@@ -5,6 +5,14 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## Unreleased
+
+### Added
+
+- A file you open by a click is a preview, as in VS Code: its tab is in italics and the next file you
+  open takes its place. A double click on the tab or on the file in the list keeps it, and so does typing
+  in it. Files you had open before stay as they were.
+
 ## [0.45.0] - 2026-11-24
 
 ### Added
