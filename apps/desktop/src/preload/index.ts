@@ -50,6 +50,9 @@ contextBridge.exposeInMainWorld('mate', {
   makeFolder: (project: string, where: string) => ipcRenderer.invoke('folder:make', project, where),
   writePane: (project: string, name: string, base: string, text: string, draft?: string) =>
     ipcRenderer.invoke('pane:write', project, name, base, text, draft),
+  makePane: (project: string, name: string, draft?: string) => ipcRenderer.invoke('pane:make', project, name, draft),
+  renamePane: (project: string, from: string, name: string, draft?: string) => ipcRenderer.invoke('pane:rename', project, from, name, draft),
+  deletePane: (project: string, name: string, draft?: string) => ipcRenderer.invoke('pane:delete', project, name, draft),
   lockPane: (project: string, name: string, locked: boolean, draft?: string) => ipcRenderer.invoke('pane:lock', project, name, locked, draft),
   tickPane: (project: string, name: string, base: string, at: number, draft?: string) =>
     ipcRenderer.invoke('pane:tick', project, name, base, at, draft),

@@ -265,6 +265,10 @@ export type MateApi = {
   /** Type in a pane. `base` is the text the reader began from. */
   writePane: (project: string, name: string, base: string, text: string, draft?: string) => Promise<DocumentView>
   /** Keep agents from writing a pane (their write is held for the reader), or let them write it again. */
+  makePane: (project: string, name: string, draft?: string) => Promise<DocumentView>
+  renamePane: (project: string, from: string, name: string, draft?: string) => Promise<DocumentView>
+  /** Null when the reader chose Cancel in the dialog. */
+  deletePane: (project: string, name: string, draft?: string) => Promise<DocumentView | null>
   lockPane: (project: string, name: string, locked: boolean, draft?: string) => Promise<DocumentView>
   tickPane: (project: string, name: string, base: string, at: number, draft?: string) => Promise<DocumentView>
   writeSteering: (project: string, name: string, base: string, text: string, draft?: string) => Promise<DocumentView>

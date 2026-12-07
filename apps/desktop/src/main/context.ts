@@ -699,12 +699,60 @@ export async function lockPane(contextDir: string, project: string, name: string
   const now = await lockedPanes(contextDir, project)
   if (locked) now.add(name)
   else now.delete(name)
+  await keepLocks(contextDir, project, now)
+  return readProject(contextDir, project, draft)
+}
+
+async function keepLocks(contextDir: string, project: string, now: Set<string>): Promise<void> {
   const file = lockFile(contextDir, project)
   if (now.size === 0) await rm(file, { force: true })
   else {
     await mkdir(path.dirname(file), { recursive: true })
     await writeFile(file, `${[...now].sort().join('\n')}\n`)
   }
+}
+
+/** A pane's name as typed: `.md` is added, and it must be a name Mate keeps files by. */
+function paneName(typed: string): string {
+  const name = /\.md$/i.test(String(typed).trim()) ? String(typed).trim() : `${String(typed).trim()}.md`
+  if (!NAME.test(name) || BESIDE.test(name)) throw new Error('Name the pane with letters and numbers. Spaces, dots, dashes and underscores may follow.')
+  return name
+}
+
+const paneFolder = (contextDir: string, project: string) => resolveInside(contextDir, '.mate', 'projects', project, 'panes')
+
+/** Start a pane of the reader's own, with a heading. It is in the context like any pane, and an agent may write it. */
+export async function createPane(contextDir: string, project: string, typed: string, draft?: string): Promise<DocumentView> {
+  const name = paneName(typed)
+  if ((await panesOf(contextDir, project)).some((each) => each.name.toLowerCase() === name.toLowerCase())) throw new Error('A pane of that name is already there.')
+  const dir = paneFolder(contextDir, project)
+  await mkdir(dir, { recursive: true })
+  await writeFile(path.join(dir, name), `# ${name.replace(/\.md$/i, '')}\n`, { flag: 'wx' })
+  return readProject(contextDir, project, draft)
+}
+
+/** Give a pane another name, where it lies. Its lock goes with it. */
+export async function renamePane(contextDir: string, project: string, from: string, typed: string, draft?: string): Promise<DocumentView> {
+  const here = (await panesOf(contextDir, project)).find((each) => each.name === from)
+  if (!here) throw new Error('That pane is not in this project.')
+  const name = paneName(typed)
+  if (name === from) throw new Error('It has that name already.')
+  const taken = (await panesOf(contextDir, project)).some((each) => each.name.toLowerCase() === name.toLowerCase() && each.name !== from)
+  if (taken) throw new Error('A pane of that name is already there.')
+  const old = await realInside(contextDir, ...here.parts)
+  await rename(old, path.join(path.dirname(old), name))
+  const locks = await lockedPanes(contextDir, project)
+  if (locks.delete(from)) await keepLocks(contextDir, project, locks.add(name))
+  return readProject(contextDir, project, draft)
+}
+
+/** Take a pane away. The file goes to the system's Trash, by `trash`, and its lock is lifted. */
+export async function deletePane(contextDir: string, project: string, name: string, trash: (file: string) => Promise<void>, draft?: string): Promise<DocumentView> {
+  const here = (await panesOf(contextDir, project)).find((each) => each.name === name)
+  if (!here) throw new Error('That pane is not in this project.')
+  await trash(await realInside(contextDir, ...here.parts))
+  const locks = await lockedPanes(contextDir, project)
+  if (locks.delete(name)) await keepLocks(contextDir, project, locks)
   return readProject(contextDir, project, draft)
 }
 

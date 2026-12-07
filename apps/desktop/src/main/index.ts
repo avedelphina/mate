@@ -40,6 +40,9 @@ import {
   setPin,
   setIcon,
   relinkDocuments,
+  createPane,
+  deletePane,
+  renamePane,
   renameEntry,
   renamedTo,
   createProject,
@@ -1331,6 +1334,37 @@ app.whenReady().then(() => {
   ipcMain.handle('pane:lock', (event, project: string, name: string, locked: boolean, draft?: string) =>
     lockPane(requireContext(event), project, String(name), Boolean(locked), draft)
   )
+
+  // The reader starts, renames or removes a pane. Not while an agent works: it may be writing the pane. Removing asks, in a dialog of the system.
+  const idle = (contextDir: string) => {
+    if (isBusy(contextDir)) throw new Error('An agent is working in this context. Change panes when the agent has finished.')
+  }
+  ipcMain.handle('pane:make', (event, project: string, name: string, draft?: string) => {
+    const contextDir = requireContext(event)
+    idle(contextDir)
+    return createPane(contextDir, project, String(name), draft)
+  })
+  ipcMain.handle('pane:rename', (event, project: string, from: string, name: string, draft?: string) => {
+    const contextDir = requireContext(event)
+    idle(contextDir)
+    return renamePane(contextDir, project, String(from), String(name), draft)
+  })
+  ipcMain.handle('pane:delete', async (event, project: string, name: string, draft?: string) => {
+    const contextDir = requireContext(event)
+    idle(contextDir)
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options = {
+      type: 'warning' as const,
+      buttons: ['Cancel', 'Move to the Trash'],
+      defaultId: 0,
+      cancelId: 0,
+      message: `Remove the pane ${String(name)}?`,
+      detail: 'Its file goes to the Trash. An agent can make it again.'
+    }
+    const { response } = await (window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options))
+    if (response !== 1) return null
+    return deletePane(contextDir, project, String(name), (file) => shell.trashItem(file), draft)
+  })
 
   ipcMain.handle('folder:make', (event, project: string, where: string) => makeFolder(requireContext(event), project, String(where)))
 
