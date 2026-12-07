@@ -992,6 +992,11 @@ a click takes its place. A double click on the tab or on the row in the tree kee
 in it. The tab that is the preview is kept with the paths (`{ paths, preview }`; an earlier version kept
 the list alone, and it is still read).
 
+*Compare…* in the bar of a document puts another markdown file of the project beside the page
+(`.app.comparing`, a column that is a second `.center`). It is read with `readFile` and drawn with
+`Rendered`, and it is read again when the open document changes. It has no comments and no typing: the
+page keeps those. It is not kept when the project changes.
+
 A folder can be pinned above the files of a project (*Pin to the Top* in its menu). The pins are kept in
 the context's private folder, `.mate/projects/NAME/pins.json`, as a list of paths from the project, and not
 in the project (rule 14). `readPins` keeps only what is a path of the project, `setPin` pins only a folder

@@ -69,6 +69,9 @@ body { font: 13px/1.5 var(--ui); color: var(--ink); background: var(--page); -we
 .app { display: grid; grid-template-columns: minmax(180px, var(--rail-w, 240px)) minmax(320px, 1fr) minmax(280px, var(--margin-w, 360px)); height: 100%; }
 /* The settings are about the app, not the context: they have the whole window, with no rail and no margin beside them. */
 .app.full { grid-template-columns: minmax(0, 1fr); }
+/* A second document beside the page: the page and it share what the rail and the margin leave. */
+.app.comparing { grid-template-columns: minmax(180px, var(--rail-w, 240px)) minmax(320px, 1fr) minmax(320px, 1fr) minmax(280px, var(--margin-w, 360px)); }
+.compare-col .bar .title { flex: 1; }
 .app.full > .rail, .app.full > .margin { display: none; }
 /* On a Mac the window buttons are where the rail was. Its bar made room for them, so this one does. */
 [data-platform='mac'] .app.full .center > .bar { padding-left: 88px; }

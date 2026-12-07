@@ -298,7 +298,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     // A file opened by a click is a preview, and the next one takes its place. A double click keeps it.
     const keepTab = (name: string) => app.page(`[...document.querySelectorAll('.projects .tree .row')].find((each) => each.textContent === ${JSON.stringify(name)}).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
     await keepTab('material.md')
-    assert.equal(await app.page(`[...document.querySelectorAll('.center .bar button')].map((each) => each.textContent.trim()).join()`), 'Open in editor,Chat about this,Edit,Tags…,Properties…,Linked from…')
+    assert.equal(await app.page(`[...document.querySelectorAll('.center .bar button')].map((each) => each.textContent.trim()).join()`), 'Open in editor,Chat about this,Edit,Compare…,Tags…,Properties…,Linked from…')
     await span('collector', 'collector')
     await note('Which port?')
     assert.equal(await readFile(path.join(project, 'material.md'), 'utf8'), material, 'the file is as it was')
@@ -317,6 +317,18 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.page(`[...document.querySelectorAll('.doc-tab')].find((each) => each.textContent === 'material.md').querySelector('.close').click()`)
     await app.until(`![...document.querySelectorAll('.doc-tab')].some((each) => each.textContent === 'material.md')`, 'the tab closed')
     await app.until(`(() => { const tab = document.querySelector('.doc-tab.active'); return !!tab && tab.textContent !== 'material.md' && document.querySelector('.center .bar').textContent.includes(tab.textContent.replace(/^.*\\//, '')) })()`, 'the file beside it open')
+
+    // Another document of the project can be read beside the page. It is only read, and the page is as it was.
+    await app.press('.projects .tree .row', 'document.md')
+    await app.until(`document.querySelector('.center .bar').textContent.includes('document.md')`, 'the draft')
+    await app.press('.center .bar button', 'Compare…')
+    await app.until(`document.querySelector('dialog.palette')?.open === true`, 'the palette, with the documents to compare')
+    await app.press('dialog.palette .row span:first-child', 'Compare with material.md')
+    await app.until(`document.querySelector('.compare-col .page')?.textContent.includes('The collector listens here.')`, 'the document beside the page')
+    assert.equal(await app.page(`document.querySelector('.app').classList.contains('comparing')`), true)
+    assert.equal(await app.page(`document.querySelector('.compare-col .bar strong').textContent`), 'material.md')
+    await app.page(`document.querySelector('.compare-col [aria-label="Stop comparing"]').click()`)
+    await app.until(`document.querySelector('.compare-col') === null`, 'the comparison closed')
 
     // The text of a page, a PDF or a Word file becomes a draft with no agent, and where it came from is at its top.
     await writeFile(path.join(project, 'page.html'), '<html><body><h1>Terms</h1><p>Pay in 30 days.</p></body></html>')

@@ -2060,6 +2060,7 @@ export function App() {
         add(each.name.replace(/\.md$/, ''), 'Show pane', () => setTab(`pane:${each.name}`))
         add(`${each.name.replace(/\.md$/, '')}, beside the margin`, 'Show pane', () => besidePane(each.name))
       }
+      if (view.files.some((each) => /\.md$/i.test(each) && each !== inTree)) add('Compare with another document…', 'Compare', () => setPalette(compareActs()))
       add('New pane…', 'Do', () => setPaneNaming({ from: null, text: '' }))
       if (file !== null && typing === null && !reading) add('Edit this document', 'Do', edit)
       if (file !== null && !reading && !outside) add('Publish this document…', 'Do', () => setPublishing(publishName(file)))
@@ -2188,6 +2189,27 @@ export function App() {
     // The tab of the page closes: the page goes to the tab beside it.
     if (path === inTree && rest.length > 0) openTab(rest[Math.min(at, rest.length - 1)])
   }
+  // A second document of the project, read beside the one on the page. It is only read: the page keeps the comments and the typing.
+  const [compareWith, setCompareWith] = useState<string | null>(null)
+  const [compared, setCompared] = useState<{ path: string; text: string; error?: string } | null>(null)
+  useEffect(() => setCompareWith(null), [project])
+  useEffect(() => {
+    if (!compareWith || !project) return setCompared(null)
+    let current = true
+    // Read again when the open document changes: an agent may have written the other one meanwhile.
+    window.mate.readFile(`projects/${project}/${compareWith}`).then(
+      (read) => current && setCompared({ path: compareWith, text: read.text }),
+      (caught) => current && setCompared({ path: compareWith, text: '', error: reason(caught, 'Could not read that file.') })
+    )
+    return () => {
+      current = false
+    }
+  }, [compareWith, project, view?.text])
+  /** What can be put beside the open document: the other markdown files of the project. */
+  const compareActs = (): Act[] => [
+    ...(compareWith ? [{ label: 'Stop comparing', hint: 'Compare', run: () => setCompareWith(null) }] : []),
+    ...(view?.files ?? []).filter((each) => /\.md$/i.test(each) && each !== inTree).map((each) => ({ label: `Compare with ${each}`, hint: 'Compare', run: () => setCompareWith(each) }))
+  ]
   // What an ID opens, but not the document it is in: its own id in its front matter links to itself.
   const refsHere = useMemo(() => Object.fromEntries(Object.entries(recordSet.refs).filter(([, where]) => where !== inTree)), [recordSet.refs, inTree])
 
@@ -2225,7 +2247,7 @@ export function App() {
 
   return (
     <div
-      className={settingsOpen ? 'app full' : 'app'}
+      className={settingsOpen ? 'app full' : compareWith ? 'app comparing' : 'app'}
       style={{ '--rail-w': `${rail}px`, '--margin-w': `${margin}px` } as CSSProperties}
       onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
       onDrop={dropped}
@@ -2858,6 +2880,7 @@ export function App() {
                   )}
                   <BarButton icon="chat" label="Chat about this" title="Start a new conversation with an agent about this file" onClick={() => setFreshChat(true)} />
                   <BarButton icon="edit" label="Edit" onClick={edit} />
+                  <BarButton icon="compare" label="Compare…" title="Read another document of this project beside this one" onClick={() => setPalette(compareActs())} />
                   {file.toLowerCase().endsWith('.md') && (
                     <>
                       <BarButton icon="tag" label="Tags…" title="The tags of this document, in its front matter" onClick={() => setTagging(tagsOf(view?.text ?? '').map((each) => each.tag).join(', '))} />
@@ -3132,6 +3155,32 @@ export function App() {
           )}
         </div>
       </main>
+      {compareWith && (
+        <section className="center compare-col" aria-label="The document beside this one">
+          <header className="bar">
+            <span className="title">
+              <strong title={compareWith}>{compareWith.split('/').pop()}</strong>
+              <span className="meta">Beside {inTree?.split('/').pop() ?? 'the page'}. Read only.</span>
+            </span>
+            <button className="quiet tool" aria-label="Change the document beside this one" title="Put another document here" onClick={() => setPalette(compareActs())}>
+              <Icon name="compare" size={16} />
+            </button>
+            <button className="quiet tool" aria-label="Stop comparing" title="Stop comparing" onClick={() => setCompareWith(null)}>
+              <Icon name="close" size={12} />
+            </button>
+          </header>
+          <div className="scroll">
+            {compared?.error && <p className="error" role="alert">{compared.error}</p>}
+            {compared && !compared.error && (
+              <div className="page prose">
+                <Boundary what="This document" of={compared.text}>
+                  <Rendered text={compared.text} plain={!/\.md$/i.test(compared.path)} refs={refsHere} wiki={wikiHere(`projects/${project}/${compared.path}`)} image={loadImage} />
+                </Boundary>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
       <aside className="margin">
         <Divider which="margin" width={margin} set={setMargin} />
         <div className="margin-main">

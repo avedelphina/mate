@@ -15,6 +15,8 @@ then, minor versions may change behaviour.
   and the margin widens to make room, up to 1600 pixels, so a wide screen can hold several panes. The order
   of the panes, the closed ones and the ones beside are kept for each project. An agent is not working
   while you do this: Mate asks you to wait.
+- *Compare…* in the bar of a document reads another document of the project beside the page, in a column
+  of its own. It is only read; comments and typing stay on the page.
 - A file you open by a click is a preview, as in VS Code: its tab is in italics and the next file you
   open takes its place. A double click on the tab or on the file in the list keeps it, and so does typing
   in it. Files you had open before stay as they were.
