@@ -33,8 +33,9 @@ export function Palette(props: { acts: Act[] | null; onClose: () => void }) {
     act.run()
   }
 
+  // A close event that arrives after the palette was opened again must not close it.
   return (
-    <dialog ref={box} className="palette" aria-label="Go to, or do" onClose={onClose} onClick={(event) => event.target === box.current && onClose()}>
+    <dialog ref={box} className="palette" aria-label="Go to, or do" onClose={() => !box.current?.open && onClose()} onClick={(event) => event.target === box.current && onClose()}>
       <input
         className="search"
         aria-label="Go to, or do"
