@@ -962,13 +962,14 @@ async function begin(
         config = path.join(folder(contextDir, project, id), 'mate-files.json')
         await writeFile(config, JSON.stringify({ mcpServers: { 'mate-files': { type: 'http', url: moves.url, headers: { Authorization: `Bearer ${moves.token}` } } } }), { mode: 0o600 })
       }
-      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config }
+      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config, mcpUrl: moves?.url }
       child = session.host
         ? spawn(SSH.command, sshArgs(session.host, adapter.command, adapter.remoteArgs!(session.agentSession)), {
             env: agentEnvironment()
           })
         : await (async () => {
             const env = agentEnvironment()
+            if (moves) env.MATE_FILES_TOKEN = moves.token
             const [command, ...before] = [...((await adapter.within?.(env, turn)) ?? []), adapter.command]
             return spawn(command, [...before, ...adapter.args(turn)], { cwd: projectDir, env })
           })()

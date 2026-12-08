@@ -57,3 +57,13 @@ test('Claude is given the file-moving tools through its config file, and only th
   assert.deepEqual(args.slice(allowed + 1, allowed + 1 + AGENT_TOOLS.length), AGENT_TOOLS.map((tool) => `mcp__mate-files__${tool}`))
   assert.equal(AGENTS.claude.args({ ...turn, mcpConfig: undefined }).includes('--mcp-config'), false)
 })
+
+test('Codex is given the file-moving tools by its command line, with the token in the environment', () => {
+  const turn: Turn = { cwd: '/project', contextDir: '/context', resume: null, mayWrite: true, mcpUrl: 'http://127.0.0.1:41757/mcp' }
+  const args = AGENTS.codex.args(turn)
+  assert.ok(args.includes('mcp_servers.mate-files.url="http://127.0.0.1:41757/mcp"'))
+  assert.ok(args.includes('mcp_servers.mate-files.bearer_token_env_var="MATE_FILES_TOKEN"'))
+  assert.ok(args.includes(`mcp_servers.mate-files.enabled_tools=${JSON.stringify(AGENT_TOOLS)}`))
+  assert.equal(args.some((arg) => arg.includes('Bearer')), false, 'a token on the command line')
+  assert.equal(AGENTS.codex.args({ ...turn, mcpUrl: undefined }).some((arg) => arg.includes('mcp_servers')), false)
+})

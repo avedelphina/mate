@@ -33,6 +33,8 @@ export type Turn = {
   picture?: string
   /** A file of MCP servers, with a server that moves the files of the project. See grants.ts. */
   mcpConfig?: string
+  /** The address of that server, for an agent that takes its settings on the command line. Its token is in MATE_FILES_TOKEN. */
+  mcpUrl?: string
 }
 
 /**
@@ -162,7 +164,12 @@ export const AGENTS: Record<AgentKind, Adapter> = {
   codex: {
     label: 'Codex',
     command: 'codex',
+    // The token is read from the environment, so it stays out of the process list. `exec` refuses any
+    // approval it is asked for, so this server's tools are approved here: they are judged, and the sandbox is unchanged.
     args: (turn) => [
+      ...(turn.mcpUrl
+        ? ['-c', `mcp_servers.mate-files.url=${JSON.stringify(turn.mcpUrl)}`, '-c', 'mcp_servers.mate-files.bearer_token_env_var="MATE_FILES_TOKEN"', '-c', `mcp_servers.mate-files.enabled_tools=${JSON.stringify(AGENT_TOOLS)}`, '-c', 'mcp_servers.mate-files.default_tools_approval_mode="approve"']
+        : []),
       'exec',
       '--json',
       '--skip-git-repo-check',
@@ -173,19 +180,23 @@ export const AGENTS: Record<AgentKind, Adapter> = {
       ...(turn.resume ? ['resume', turn.resume] : []),
       '-'
     ],
+    // codex-cli 0.174 (`exec --json`): one event per line, with the work in `item`.
     read(line) {
-      const message: Json = parse(line).msg ?? {}
-      switch (message.type) {
-        case 'session_configured':
-          return [{ type: 'session', id: String(message.session_id) }]
-        case 'agent_message':
-          return [{ type: 'text', text: message.message + '\n\n' }]
-        case 'exec_command_begin':
-          return [{ type: 'tool', name: 'shell', detail: short([message.command].flat().join(' ')) }]
-        case 'patch_apply_begin':
-          return [{ type: 'tool', name: 'edit', detail: short(Object.keys(message.changes ?? {}).join(', ')) }]
+      const event: Json = parse(line)
+      const item: Json = event.item ?? {}
+      switch (event.type) {
+        case 'thread.started':
+          return [{ type: 'session', id: String(event.thread_id) }]
+        case 'item.started':
+          if (item.type === 'command_execution') return [{ type: 'tool', name: 'shell', detail: short(item.command) }]
+          if (item.type === 'file_change') return [{ type: 'tool', name: 'edit', detail: short((item.changes ?? []).map((change: Json) => change.path).join(', ')) }]
+          if (item.type === 'mcp_tool_call') return [{ type: 'tool', name: String(item.tool), detail: short(Object.values(item.arguments ?? {}).join(' ')) }]
+          return []
+        case 'item.completed':
+          return item.type === 'agent_message' ? [{ type: 'text', text: item.text + '\n\n' }] : []
+        case 'turn.failed':
         case 'error':
-          return [{ type: 'error', message: short(message.message) }]
+          return [{ type: 'error', message: short(event.error?.message ?? event.message) }]
         default:
           return []
       }

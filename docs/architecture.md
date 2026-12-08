@@ -1507,11 +1507,13 @@ in the file manager.
 `mate_rename`, `mate_move` and `mate_delete` in `mcp.ts` change a file of the
 session's own project, and only after the plan is approved. Every Mate-started
 agent gets them: Claude through `--mcp-config` and `--allowedTools`, Kimi and
-Hermes through a second MCP server, `mate-files`, on their ACP connection. The
-token is a grant (`grants.ts`) for one session and these three tools only; it
-is taken back when the turn or the connection ends. Codex cannot take an HTTP
-MCP server in codex-cli 0.39.0, so it does not have them yet. Each is a change to `judge`,
-as a write is: the bytes at the new place and the old place go through it, so
+Hermes through a second MCP server, `mate-files`, on their ACP connection, and
+Codex through `-c` overrides on its command line, with the token in
+`MATE_FILES_TOKEN` (never in the command line). Codex approves that server's
+tools in its own `default_tools_approval_mode`, because `exec` refuses every
+approval it is asked for; the sandbox is unchanged. The token is a grant
+(`grants.ts`) for one session and these three tools only; it is taken back when
+the turn or the connection ends. Each is a change to `judge`, as a write is: the bytes at the new place and the old place go through it, so
 a change inside the project is kept with a copy for Revert, and nothing outside
 the project is written. A move takes the file's private comments and note with
 it (`.mate/projects/P/…`). A folder moves every file under it, and the
