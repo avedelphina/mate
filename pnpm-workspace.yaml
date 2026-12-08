@@ -11,3 +11,9 @@ allowBuilds:
 overrides:
   "minimatch@9": ^11.0.1
   "minimatch@10": ^11.0.1
+  "minimatch@11": ^11.0.8
+  # Build tooling only, except dompurify: mermaid bundles it into the renderer.
+  tar: ^8.0.2
+  cross-spawn: ^7.1.1
+  dompurify: ^3.5.1
+  "@electron/asar@3": ^4.3.4
