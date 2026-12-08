@@ -151,10 +151,14 @@ test('in a trusted context the agent stays, asks before it acts, and can be told
 
     const log = await logged()
     assert.deepEqual(log.filter((each) => each.started), [{ started: ['acp'] }])
-    // Mate's door for it, which only reads: one MCP server, over HTTP, with the token of this session.
-    assert.deepEqual(log.find((each) => each.servers)!.servers, [
-      { type: 'http', name: 'mate', url: 'http://127.0.0.1:1/mcp', headers: [{ name: 'Authorization', value: `Bearer door-for-${session.id}` }] }
+    // Mate's door for it, which only reads, and a second door for the tools that move its files, each over HTTP with its own token.
+    const servers = log.find((each) => each.servers)!.servers as { name: string; url: string; headers: { value: string }[] }[]
+    assert.deepEqual(servers.map((each) => [each.name, each.url]), [
+      ['mate', 'http://127.0.0.1:1/mcp'],
+      ['mate-files', 'http://127.0.0.1:0/mcp']
     ])
+    assert.equal(servers[0].headers[0].value, `Bearer door-for-${session.id}`)
+    assert.match(servers[1].headers[0].value, /^Bearer [0-9a-f]{48}$/)
     assert.deepEqual(log.filter((each) => each.mode).map((each) => each.mode), ['default', 'accept_edits'])
     const prompts = log.filter((each) => each.prompt).map((each) => each.prompt as string)
     assert.match(prompts[0], /You have been invited[\s\S]*Tidy the draft\.$/)

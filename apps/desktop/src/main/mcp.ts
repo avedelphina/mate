@@ -11,15 +11,16 @@ import { judge, loadSession, saveSession, type Session } from './sessions'
 import type { Change } from './guard'
 import { isTwinned } from '../shared/twin'
 import { PRIVATE, isPrivate } from './trust'
+import { AGENT_TOOLS, grantOf, setDoorPort } from './grants'
 
 /**
  * The door for an agent the reader runs themselves. It speaks the Model Context Protocol over
  * HTTP, on this computer only. Mate starts no agent here: whoever holds the token comes in, and
  * works in the one session the reader has opened for it.
  *
- * An agent Mate starts and that stays between turns is given a door of its own: a token for its
- * session that only reads. It can search the context, by meaning too, and read what it finds. It
- * writes, as before, with its own tools, and the guard rules on that.
+ * An agent Mate starts is given a token of its own for its session, for the turn or the connection
+ * that stays (see grants.ts). That token reaches only the tools that move files of its project: the
+ * rename, move and delete. It writes nothing else here, and it writes as before, with its own tools.
  *
  * Every tool goes through the same rule as an invited agent's edits. Nothing here writes a file
  * that `judge` in sessions.ts would hold.
@@ -124,6 +125,10 @@ export const TOOLS = [
     from: text,
     to: text
   }),
+  tool('mate_rename', 'Rename a file of your project, or a folder with its files, in the same folder, with comments and notes. Needs the plan approved. The reviewer can revert it.', {
+    path: text,
+    name: text
+  }),
   {
     name: 'mate_shelve',
     description:
@@ -156,6 +161,22 @@ function ownDraft(session: Session, relative: unknown): string {
   // In draft/, a draft is named by its path from draft/. Where a project keeps them where they lie, by its path in the project.
   // Which it is, and whether it is a draft at all, is checked where the draft is changed.
   return parts[2] === 'draft' && parts.length >= 4 ? parts.slice(3).join('/') : parts.slice(2).join('/')
+}
+
+async function moveFile(contextDir: string, session: Session, from: string, to: string): Promise<string> {
+  if (from === to) throw new Error('The file is at that place already.')
+  inOwnProject(session, from)
+  inOwnProject(session, to)
+  if (to.startsWith(`${from}/`)) throw new Error('A folder cannot be moved into itself.')
+  if (!session.planApproved) throw new Error('Not moved. The plan is not approved yet.')
+  if (existsSync(path.join(contextDir, ...to.split('/')))) throw new Error('A file or folder is there already. Nothing was moved.')
+  const files = await filesOf(contextDir, from)
+  const { writes, clears } = await changesFor(contextDir, session, from, to, files)
+  for (const change of [...writes, ...clears]) await judge(contextDir, session, change, false)
+  await pruneEmpty(path.join(contextDir, ...from.split('/')))
+  await pruneEmpty(path.join(contextDir, '.mate', 'projects', session.project, ...from.split('/').slice(2)))
+  const count = files.length > 1 ? ` (${files.length} files)` : ''
+  return `Moved ${from} to ${to}${count}. The reviewer can revert it, file by file.`
 }
 
 async function run(binding: Binding, session: Session, name: string, input: Json, who: string): Promise<string> {
@@ -255,22 +276,13 @@ async function run(binding: Binding, session: Session, name: string, input: Json
         ? 'Written. The reviewer can revert it.'
         : 'Not written. It is held for the reviewer, who must approve this file.'
     }
-    case 'mate_move': {
-      const from = partsOf(input.from).join('/')
-      const to = partsOf(input.to).join('/')
-      if (from === to) throw new Error('The file is at that place already.')
-      inOwnProject(session, from)
-      inOwnProject(session, to)
-      if (to.startsWith(`${from}/`)) throw new Error('A folder cannot be moved into itself.')
-      if (!session.planApproved) throw new Error('Not moved. The plan is not approved yet.')
-      if (existsSync(path.join(contextDir, ...to.split('/')))) throw new Error('A file or folder is there already. Nothing was moved.')
-      const files = await filesOf(contextDir, from)
-      const { writes, clears } = await changesFor(contextDir, session, from, to, files)
-      for (const change of [...writes, ...clears]) await judge(contextDir, session, change, false)
-      await pruneEmpty(path.join(contextDir, ...from.split('/')))
-      await pruneEmpty(path.join(contextDir, '.mate', 'projects', session.project, ...from.split('/').slice(2)))
-      const count = files.length > 1 ? ` (${files.length} files)` : ''
-      return `Moved ${from} to ${to}${count}. The reviewer can revert it, file by file.`
+    case 'mate_move':
+      return moveFile(contextDir, session, partsOf(input.from).join('/'), partsOf(input.to).join('/'))
+    case 'mate_rename': {
+      const from = partsOf(input.path).join('/')
+      const name = String(input.name ?? '').trim()
+      if (!name || name === '.' || name === '..' || /[/\\]/.test(name)) throw new Error('Give the new name alone, with no folder in it.')
+      return moveFile(contextDir, session, from, [...from.split('/').slice(0, -1), name].join('/'))
     }
     case 'mate_shelve': {
       const items: unknown[] = Array.isArray(input.items) ? input.items : []
@@ -409,24 +421,28 @@ export function callTool(
   input: Json,
   who: string,
   changed: (binding: Binding, session: Session) => void,
-  reading = false
+  reading = false,
+  only: readonly string[] | null = null
 ): Promise<string> {
   const call = queue.then(async () => {
     if (!binding) throw new Error('No project is open for you. Ask the reviewer to open a session for their own agent in Mate.')
     // Every call through either door, asked each time: an agent already in when the context was made private gets nothing more.
     if (isPrivate(binding.contextDir)) throw new Error(PRIVATE)
     if (reading && !READING.includes(name)) throw new Error('This door only reads. Write with your own tools.')
+    if (only && !only.includes(name)) throw new Error('This door only moves and deletes files. Use your own tools for the rest.')
     const session = await loadSession(binding.contextDir, binding.project, binding.id)
     // An agent Mate started says its own steps. Nothing of the session is written here.
     if (reading) return run(binding, session, name, input, who)
     try {
       return await run(binding, session, name, input, who)
     } finally {
-      // The reviewer sees every step, whether it worked or not.
-      const step = `${name} ${input.path ?? input.query ?? ''}`.trim()
-      const last = session.messages[session.messages.length - 1]
-      if (last?.role === 'agent') last.tools.push(step)
-      else session.messages.push({ role: 'agent', text: '', tools: [step] })
+      // The reviewer sees every step, whether it worked or not. An agent's own tool shows its step already.
+      if (!only) {
+        const step = `${name} ${input.path ?? input.query ?? ''}`.trim()
+        const last = session.messages[session.messages.length - 1]
+        if (last?.role === 'agent') last.tools.push(step)
+        else session.messages.push({ role: 'agent', text: '', tools: [step] })
+      }
       await saveSession(binding.contextDir, session)
       changed(binding, session)
     }
@@ -441,7 +457,8 @@ export async function answer(
   binding: () => Binding | null,
   changed: (binding: Binding, session: Session) => void,
   who: { name: string; version?: string },
-  reading = false
+  reading = false,
+  only: readonly string[] | null = null
 ): Promise<Json | null> {
   if (message.id === undefined || message.id === null) return null
   const reply = (result: Json) => ({ jsonrpc: '2.0', id: message.id, result })
@@ -457,10 +474,10 @@ export async function answer(
     case 'ping':
       return reply({})
     case 'tools/list':
-      return reply({ tools: reading ? TOOLS.filter((each) => READING.includes(each.name)) : TOOLS })
+      return reply({ tools: reading ? TOOLS.filter((each) => READING.includes(each.name)) : only ? TOOLS.filter((each) => only.includes(each.name)) : TOOLS })
     case 'tools/call':
       try {
-        const said = await callTool(binding(), String(message.params?.name), message.params?.arguments ?? {}, who.name, changed, reading)
+        const said = await callTool(binding(), String(message.params?.name), message.params?.arguments ?? {}, who.name, changed, reading, only)
         return reply({ content: [{ type: 'text', text: said }] })
       } catch (caught) {
         return reply({ content: [{ type: 'text', text: (caught as Error).message }], isError: true })
@@ -503,7 +520,8 @@ export function startMcp(options: {
     const bearer = String(request.headers.authorization ?? '').replace(/^Bearer /, '')
     const guest = owner ? null : (options.guest?.(bearer) ?? null)
     const mine = owner || guest ? null : (options.own?.(bearer) ?? null)
-    if (!owner && !guest && !mine) return send(401)
+    const granted = owner || guest || mine ? null : grantOf(bearer)
+    if (!owner && !guest && !mine && !granted) return send(401)
     if (new URL(request.url ?? '/', 'http://127.0.0.1').pathname !== '/mcp') return send(404)
     if (request.method !== 'POST') return send(405)
 
@@ -524,7 +542,9 @@ export function startMcp(options: {
             ? await answer(message, () => guest, options.changed, { name: 'agent', version: options.version }, true)
             : mine
               ? await answer(message, () => mine, options.changed, whoOf.get(bearer) ?? (whoOf.set(bearer, { name: 'agent', version: options.version }), whoOf.get(bearer)!))
-              : await answer(message, options.binding, options.changed, who)
+              : granted
+                ? await answer(message, () => granted, options.changed, who, false, AGENT_TOOLS)
+                : await answer(message, options.binding, options.changed, who)
           if (reply) replies.push(reply)
         }
         if (replies.length === 0) return send(202)
@@ -540,7 +560,9 @@ export function startMcp(options: {
     const listen = (port: number) => server.listen(port, '127.0.0.1')
     server.once('listening', () => {
       const address = server.address()
-      resolve({ port: typeof address === 'object' && address ? address.port : options.port, close: () => server.close() })
+      const bound = typeof address === 'object' && address ? address.port : options.port
+      setDoorPort(bound)
+      resolve({ port: bound, close: () => server.close() })
     })
     server.on('error', (error: NodeJS.ErrnoException) => {
       // The usual port is taken. Any free one will do: the reader is shown which.

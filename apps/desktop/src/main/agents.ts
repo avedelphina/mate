@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { EFFORTS } from '../shared/effort'
 import { PROFILE, preparePrivate } from './endpoint'
+import { AGENT_TOOLS } from './grants'
 
 export type AgentKind = 'claude' | 'codex' | 'kimi' | 'hermes' | 'private'
 
@@ -30,6 +31,8 @@ export type Turn = {
   effort?: string
   /** An absolute path of a picture in the context, for an agent that looks at it. At most one. */
   picture?: string
+  /** A file of MCP servers, with a server that moves the files of the project. See grants.ts. */
+  mcpConfig?: string
 }
 
 /**
@@ -123,6 +126,7 @@ export const AGENTS: Record<AgentKind, Adapter> = {
       turn.mayWrite ? 'acceptEdits' : 'plan',
       '--tools',
       'Read,Glob,Grep,Edit,Write',
+      ...(turn.mcpConfig ? ['--mcp-config', turn.mcpConfig, '--allowedTools', ...AGENT_TOOLS.map((tool) => `mcp__mate-files__${tool}`)] : []),
       ...(isModel(turn.model) ? ['--model', turn.model] : []),
       ...(turn.effort && CLAUDE_EFFORTS.includes(turn.effort) ? ['--effort', turn.effort] : []),
       '--add-dir',
