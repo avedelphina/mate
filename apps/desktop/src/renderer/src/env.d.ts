@@ -1,5 +1,6 @@
 import type { RecordRow } from '../../shared/records'
 import type { Reference } from '../../shared/references'
+import type { WordNews } from '../../shared/comments'
 
 /** A table of a project, for the table view. See main/tables.ts. */
 export type TableView = { name: string; kind: 'csv' | 'tsv' | 'xlsx'; sheets: { name: string; rows: string[][] }[]; editable: boolean; why?: string; stamp: string }
@@ -313,6 +314,10 @@ export type MateApi = {
   setFirecrawl: (key: string | undefined, base: string) => Promise<{ hasKey: boolean; base: string; checked: string }>
   extractBeside: (project: string, path: string) => Promise<{ made: string; view: DocumentView; came: number }>
   extractSource: (project: string, how: 'path' | 'id', value: string) => Promise<DocumentView>
+  /** What each comment of a document would add to the Word file it was made from. Null when the reader chose no file. */
+  wordNews: (project: string, file: string) => Promise<{ original: string; news: WordNews[] } | null>
+  /** Write the picked comments into a copy of that file, where the reader says. `name` stands for the reader in it. */
+  wordExport: (project: string, file: string, ids: string[], name: string) => Promise<{ name: string; unplaced: number } | null>
   moveFile: (project: string, from: string, to: string) => Promise<DocumentView>
   addComment: (
     project: string,

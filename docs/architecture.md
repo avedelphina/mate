@@ -596,6 +596,17 @@ taken: the second in Word is the second in the document. They are private
 comments. One made in a dropbox is not reviewed yet: `pullIn` takes its
 comments with it. Dates of comments are not kept.
 
+*Export comments to Word…* writes a copy (`docxWithComments`). The copy is
+the original with parts added to, never made again from the markdown: its
+words, styles and comments stay, with their authors and dates. A comment of
+Mate's is the one in the file when author and words are the same, and then
+only the replies and the resolved state it lacks are added. The window shows
+what each comment would add, and the reader ticks; private ones start
+unticked. The original is found by the document's `source:`, else chosen in
+a dialog of the system, and the copy goes where another one says. Words not
+found are quoted in a comment at the end. Typed changes are not carried
+back.
+
 ## Pages
 
 A PDF or a Word file can be read as it is laid out. `pages.ts` gives the

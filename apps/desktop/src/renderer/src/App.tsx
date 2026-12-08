@@ -4,6 +4,8 @@ import { BarButton } from './BarButton'
 import { Boundary } from './Boundary'
 import { Editor } from './Editor'
 import { Palette, type Act } from './Palette'
+import { propsOf } from '../../shared/records'
+import { WordExport, type WordList } from './WordExport'
 import { WhatsNew, type News } from './News'
 import { sendKey, sends, useEnterSends } from './keys'
 import { fileNamed } from '../../shared/named'
@@ -209,6 +211,7 @@ export function App() {
   const [shelfOpen, setShelfOpen] = useState(false)
   // The name a draft is being published under, while the reader is choosing it. Null when they are not.
   const [publishing, setPublishing] = useState<string | null>(null)
+  const [wordList, setWordList] = useState<WordList | null>(null)
   // The tags of the open document as the reader types them in the bar, comma between.
   const [tagging, setTagging] = useState<string | null>(null)
   // The file whose Properties menu is open, and what the context's documents use as fields, asked when it opens.
@@ -1490,6 +1493,30 @@ export function App() {
   async function removeComment(id: string, reply?: number) {
     if (!project || !file) return
     await change(() => window.mate.removeComment(project, file, id, reply), 'Could not delete the comment.')
+  }
+
+  /** The list of what would go into a copy of the Word file this document was made from. */
+  async function openWordExport() {
+    if (!project || !file) return
+    try {
+      const list = await window.mate.wordNews(project, file)
+      setError(null)
+      if (list) setWordList(list)
+    } catch (caught) {
+      setError(reason(caught, 'Could not read the Word file.'))
+    }
+  }
+
+  async function exportToWord(ids: string[], name: string) {
+    if (!project || !file) return
+    setWordList(null)
+    try {
+      const done = await window.mate.wordExport(project, file, ids, name)
+      setError(null)
+      if (done) setNotice(`Exported ${done.name}.${done.unplaced > 0 ? ` The words of ${done.unplaced} ${done.unplaced === 1 ? 'comment' : 'comments'} were not found, so ${done.unplaced === 1 ? 'it is' : 'they are'} at the end of the file.` : ''}`)
+    } catch (caught) {
+      setError(reason(caught, 'Could not export the comments.'))
+    }
   }
 
   async function shareComment(id: string, isPrivate: boolean) {
@@ -3101,6 +3128,13 @@ export function App() {
               {view.comments.length === 0 && (
                 <p className="meta hint">Select a passage in the document to comment on it.</p>
               )}
+              {view.comments.length > 0 && propsOf(view.text).some((each) => each.key === 'source' && /\.docx$/i.test(each.value)) && (
+                <p className="meta">
+                  <button title="A copy of the Word file this was made from, with the comments you pick." onClick={() => void openWordExport()}>
+                    Export comments to Word…
+                  </button>
+                </p>
+              )}
               {view.comments.map((thread, index) => {
                 const unanchored = !thread.resolved && thread.start === null
                 const classes = ['thread', active === thread.id && 'active', unanchored && 'unanchored', thread.resolved && 'resolved']
@@ -3202,6 +3236,7 @@ export function App() {
         </div>
       </aside>
       <Palette acts={palette} onClose={() => setPalette(null)} />
+      {wordList && view && <WordExport list={wordList} comments={view.comments} onClose={() => setWordList(null)} onExport={(ids, name) => void exportToWord(ids, name)} />}
       <WhatsNew news={news} onClose={() => (setNews(null), void window.mate.newsSeen())} />
       {/* One agent for the open project, drawn into the margin or the page. It is not started again when it moves. */}
       {view && (

@@ -2,6 +2,9 @@ import { diffLines } from './diff'
 
 export type Reply = { text: string; author: string }
 
+/** What a comment would add to a Word file: all of it, or to one the file has, replies and whether it is resolved. */
+export type WordNews = { id: string; known: boolean; replies: Reply[]; state: boolean | null }
+
 export type ReviewComment = {
   id: string
   anchor: string

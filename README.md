@@ -111,7 +111,8 @@ The full rules are in [docs/model.md](docs/model.md). The design is in
   text out itself, with no agent, and writes it as a document with where it
   came from at the top. A Word file keeps its headings, lists, tables,
   bold and links, and a document made from it takes its comments along,
-  with authors and replies; a PDF comes as paragraphs, and a scan is read off its
+  with authors and replies. *Export comments to Word…* in its margin puts
+  yours back into a copy of that file; a PDF comes as paragraphs, and a scan is read off its
   pictures. *Extract it beside the file* writes the same text as a markdown
   file of the same name next to the original, in its own folder. *Or ask the
   agent to write it* is for form Mate cannot see. A

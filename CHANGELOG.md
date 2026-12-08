@@ -19,6 +19,11 @@ then, minor versions may change behaviour.
   your private comments until you share them. Words that occur twice are told apart, and a comment
   whose words are not found is kept, unanchored. In a dropbox they wait until the file is pulled in.
 
+- *Export comments to Word…*, in the margin of a document made from a Word file, writes a copy of
+  that file with the comments you tick: new ones, your replies, and what you resolved. What the file
+  already has stays as it was. Private comments start unticked. What you typed in the document is not
+  carried back, and a suggestion goes as a comment that says the new words.
+
 ### Changed
 
 - The text of a `.docx` file keeps its headings, lists, tables, bold and links, on the page, in search

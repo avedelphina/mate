@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { addReply, anchorComment, applySuggestion, editComment, fileLineOf, readDocument, removeComment, setCommentPrivate, setResolved } from '../shared/comments'
 import { withTags } from '../shared/tags'
+import { metaOf } from '../shared/meta'
 import { addable, AGENTS, agentEnvironment, describeAgent, discoverAgents, type AgentKind } from './agents'
 import { checkAssist, runAssist, type AssistTask } from './assist'
 import { cleanUp, leftovers, markDone, offered } from './cleanup'
@@ -16,7 +17,7 @@ import { commitContext, historyOf, inRepository, startRepository, uncommitted, v
 import { addForge, changeToCommit, commitToPull, commitToSend, forgesView, keepForgesIn, leavePull, listPulls, mergePull, mergeStyle, pullChanges, removeForge, reviewing, reviewToSend, sendReview, takePull, type Verdict } from './forge'
 import { diffLines } from '../shared/diff'
 import { forgetMeaning, meaningMissing, moveMeaning, ollamaEmbed, refreshMeaning, searchMeaning } from './meaning'
-import { docxComments, docxToMarkdown, reflow } from './docx'
+import { docxComments, docxNews, docxToMarkdown, docxWithComments, reflow, type OutComment } from './docx'
 import { keep } from './sources'
 import { keepRecentIn, moveRecent, recentContexts, rememberContext } from './recent'
 import { extract, refreshTwins } from './twins'
@@ -96,7 +97,7 @@ import { readTable, writeTable } from './tables'
 import { copyTour } from './tour'
 import { referenceNamed } from '../shared/references'
 import { addReference, keepReferencesIn, referencesOf, removeReference } from './references'
-import { choicesByKind, recordOf, refsOf, withField } from '../shared/records'
+import { choicesByKind, propsOf, recordOf, refsOf, withField } from '../shared/records'
 import { approve, describe, instructionFiles, keepPinsIn, movePins, unapproved } from './pins'
 import {
   PRIVATE,
@@ -269,6 +270,51 @@ async function sourceText(contextDir: string, relative: string | null, full: str
 async function sourceComments(full: string, text: string) {
   if (!full.toLowerCase().endsWith('.docx')) return []
   return docxComments(await readFile(full), text.trim())
+}
+
+// The Word file the reader chose for a document whose own is not in the context. Kept while Mate runs.
+const originals = new Map<string, string>()
+
+/**
+ * The Word file a document was made from, as its front matter says: beside it, or a path of the project. One from
+ * outside the context is asked for in a dialog of the system. Null when the reader leaves that dialog.
+ */
+async function wordOriginal(window: BrowserWindow | null, contextDir: string, project: string, draftsIn: string, file: string, source: string): Promise<string | null> {
+  const doc = file.startsWith('/') ? file.slice(1) : `${draftsIn}${file}`
+  // One saved beside a file in a dropbox left that file there when it was pulled in.
+  for (const place of [path.posix.join(path.posix.dirname(doc), source), source, `dropbox/${path.posix.basename(source)}`]) {
+    const found = await placeOnDisk(contextDir, `projects/${project}/${place}`).catch(() => null)
+    if (found && existsSync(found) && statSync(found).isFile()) return found
+  }
+  const key = `${contextDir}\n${project}\n${file}`
+  const before = originals.get(key)
+  if (before && existsSync(before)) return before
+  const options = {
+    title: `Choose ${path.basename(source)}`,
+    message: `The Word file this document was made from is not in the project. Choose ${path.basename(source)}.`,
+    buttonLabel: 'Choose',
+    properties: ['openFile' as const],
+    filters: [{ name: 'Word', extensions: ['docx'] }]
+  }
+  const picked = await (window ? dialog.showOpenDialog(window, options) : dialog.showOpenDialog(options))
+  if (picked.canceled || !picked.filePaths[0]) return null
+  originals.set(key, picked.filePaths[0])
+  return picked.filePaths[0]
+}
+
+/** A document made from a Word file, its comments as they go back into one, and that file. Null when the reader chose none. */
+async function wordCopy(window: BrowserWindow | null, contextDir: string, project: string, file: string) {
+  const view = await readProject(contextDir, project, file)
+  const source = propsOf(view.text).find((each) => each.key === 'source')?.value ?? ''
+  if (!/\.docx$/i.test(source)) throw new Error('That document was not made from a Word file.')
+  const original = await wordOriginal(window, contextDir, project, view.draftsIn, file, source)
+  if (!original) return null
+  if ((await stat(original)).size > 200 * 1024 * 1024) throw new Error('That file is too large to write comments into here.')
+  // The lines that say where it came from are not in the Word file.
+  const lead = metaOf(view.text)?.to ?? 0
+  const markdown = view.text.slice(lead)
+  const comments: OutComment[] = view.comments.map((each) => ({ ...each, from: each.start === null || each.start < lead ? null : each.start - lead }))
+  return { original, bytes: await readFile(original), markdown, comments }
 }
 
 /** The text a proposed file gives the shelf. A session file may carry any path, so it is held to the project here. */
@@ -1255,6 +1301,33 @@ app.whenReady().then(() => {
     const made = await extractBeside(contextDir, String(project), String(relative).slice(lead.length), text)
     if (found.length > 0) await importComments(contextDir, String(project), made, text, found)
     return { made, view: await readProject(contextDir, String(project), `/${made}`), came: found.length }
+  })
+
+  // The comments of a document go back to Word in a copy of the file it was made from. First the window is told what
+  // each would add, so that the reader picks. A private comment leaves only when they tick it.
+  ipcMain.handle('word:news', async (event, project: string, file: string) => {
+    const found = await wordCopy(BrowserWindow.fromWebContents(event.sender), requireContext(event), String(project), String(file))
+    return found && { original: path.basename(found.original), news: docxNews(found.bytes, found.comments) }
+  })
+
+  // The reader says where the copy goes, in a dialog of the system. The file it was made from is not written over.
+  ipcMain.handle('word:export', async (event, project: string, file: string, ids: unknown, name: string) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const found = await wordCopy(window, requireContext(event), String(project), String(file))
+    if (!found) return null
+    const picked = new Set(Array.isArray(ids) ? ids.map(String) : [])
+    const made = docxWithComments(found.bytes, found.markdown, found.comments.filter((each) => picked.has(each.id)), String(name).trim().slice(0, 100) || 'unknown')
+    const options = {
+      title: 'Export comments to Word',
+      buttonLabel: 'Export',
+      defaultPath: found.original.replace(/(\.docx)?$/i, ' (comments).docx'),
+      filters: [{ name: 'Word', extensions: ['docx'] }]
+    }
+    const result = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options))
+    if (result.canceled || !result.filePath) return null
+    if (existsSync(result.filePath) && realpathSync(result.filePath) === realpathSync(found.original)) throw new Error('That is the file the document was made from. It is not written over: give the copy another name.')
+    await writeFile(result.filePath, made.file)
+    return { name: path.basename(result.filePath), unplaced: made.unplaced }
   })
 
   // A document in a dropbox is pulled into the project's drafts. It leaves the dropbox.

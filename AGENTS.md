@@ -172,7 +172,8 @@ Key modules in `apps/desktop/src/main/`:
 - `twins.ts` — the text of PDF and Word files, kept in `.indexes/text/`.
 - `pages.ts` — a PDF or a Word file as pictures of its pages.
 - `docx.ts` — a Word file as markdown, headings and tables kept, with no
-  program; and a PDF's lines as paragraphs.
+  program; its comments, read and written into a copy of it; and a PDF's
+  lines as paragraphs.
 - `meaning.ts` — search by meaning: passages, vectors, `meaningRuns`.
 - `mcp.ts` — the local MCP endpoint (`http://127.0.0.1:41757/mcp`).
 - `assist.ts` — questions for the on-device helper.
@@ -269,7 +270,10 @@ More follow from the security model. They are as firm.
     kept in the context (`.mate/`), never in a project, so a repository
     gets nothing of it by accident or in a commit. Sharing writes the
     marker into the draft, on the reader's button. Nothing but that button
-    puts a comment into a project. Panes and notes are kept in the context
+    puts a comment into a project's text. A copy of a Word file with
+    comments is written only where the reader says in a dialog of the
+    system, with the comments they ticked; private ones start unticked.
+    Panes and notes are kept in the context
     too (`.mate/projects/NAME/panes/`, `.mate/projects/NAME/FILE.notes.md`).
     A project holds only what the reader brought.
 

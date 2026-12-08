@@ -1009,3 +1009,35 @@ test('in a context the reader trusts, a script of the project runs from its butt
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('a document made from a Word file offers its comments for a copy of that file, private ones unticked', { skip: !mac }, async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mate-e2e-'))
+  const context = path.join(root, 'example')
+  await cp(path.resolve(import.meta.dirname, '../../../../contexts/_example'), context, { recursive: true })
+  const project = path.join(context, 'projects/document-review')
+  await writeFile(path.join(root, 'terms.txt'), 'Suppliers are reviewed every eighteen months.\n')
+  execFileSync('/usr/bin/textutil', ['-convert', 'docx', '-output', path.join(project, 'terms.docx'), path.join(root, 'terms.txt')])
+  await writeFile(path.join(project, 'terms.md'), '---\nsource: terms.docx\n---\n\nSuppliers are reviewed every eighteen months.\n')
+  const app = await launch(context)
+  try {
+    await app.until(`document.querySelector('.rail h2')?.textContent === 'example'`, 'the context is open')
+    await app.press('.rail .row', 'document-review')
+    await app.until(`document.querySelectorAll('.projects .tree .row').length > 0`, 'the project is open')
+    await app.page(`window.mate.addComment('document-review', '/terms.md', 'eighteen months', 'Why so long?', 'you')`)
+    await app.press('.projects .tree .row', 'terms.md')
+    await app.until(`document.querySelector('.margin .thread blockquote')?.textContent === 'eighteen months'`, 'the comment in the margin')
+    // The list is of what the copy would get. The dialog that says where it goes cannot be pressed from a test.
+    await app.press('.margin button', 'Export comments to Word…')
+    await app.until(`document.querySelector('dialog.wordout')?.open === true`, 'the list')
+    assert.match(await app.page<string>(`document.querySelector('dialog.wordout').textContent`), /A copy of terms\.docx.*private.*Why so long\?/s)
+    assert.deepEqual(await app.page(`[...document.querySelectorAll('dialog.wordout input[type=checkbox]')].map((each) => each.checked)`), [false, false])
+    assert.equal(await app.page(`document.querySelector('dialog.wordout .primary').disabled`), true)
+    await app.page(`document.querySelector('dialog.wordout input[type=checkbox]').click()`)
+    await app.until(`!document.querySelector('dialog.wordout .primary').disabled && !!document.querySelector('dialog.wordout input[aria-label="Your name in Word"]')`, 'ticked, and the name asked for')
+    await app.press('dialog.wordout button', 'Cancel')
+    await app.until(`!document.querySelector('dialog.wordout')`, 'the list closed')
+  } finally {
+    await app.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})

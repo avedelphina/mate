@@ -647,6 +647,11 @@ h3 .count { margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 .whatsnew h4 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--soft); }
 .whatsnew ul { margin: 2px 0 6px; padding-left: 18px; }
 .whatsnew .end { margin: 12px 0 0; text-align: right; }
+.wordout label { display: flex; gap: 8px; align-items: baseline; margin: 8px 0; }
+.wordout label > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.wordout q { color: var(--soft); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wordout .end { display: flex; gap: 8px; justify-content: flex-end; }
+.wordout .end input { margin-right: auto; }
 
 /* The graph of links: points and lines in the middle of the window. */
 .graph { height: calc(100vh - 110px); min-height: 320px; }

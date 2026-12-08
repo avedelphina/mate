@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import test from 'node:test'
-import { docxComments, docxToMarkdown, reflow } from '../src/main/docx.ts'
+import { docxComments, docxNews, docxToMarkdown, docxWithComments, reflow, type OutComment } from '../src/main/docx.ts'
 import { importComment, readDocument } from '../src/shared/comments.ts'
 import { extractBeside, importComments, pullIn } from '../src/main/context.ts'
 
@@ -172,6 +172,45 @@ test('comments come with their words, authors, replies and state, and none is dr
   // Words that are not there are kept, unanchored.
   const lost = readDocument(importComment(markdown, { anchor: 'not here', from: null, text: 'Kept.', author: 'Ann', resolved: false, replies: [] }))
   assert.deepEqual([lost.comments[0].text, lost.comments[0].start], ['Kept.', null])
+})
+
+test('comments are written into a copy of a Word file, which keeps its words and the comments it has', () => {
+  const body = [
+    p('', r('Pay in '), r('30 days', '<w:b/>'), r('.')),
+    p('', r('Then pay in 30'), r(' days again, or '), '<w:commentRangeStart w:id="1"/>', r('else'), '<w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r>', r('.'))
+  ].join('')
+  const types = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/comments.xml" ContentType="x"/></Types>'
+  const file = zip({
+    '[Content_Types].xml': types,
+    'word/document.xml': `<w:document ${W}><w:body>${body}<w:sectPr/></w:body></w:document>`,
+    'word/_rels/document.xml.rels': '<Relationships><Relationship Id="rId1" Type="x" Target="comments.xml"/></Relationships>',
+    // No paragraph IDs, as some tools write it.
+    'word/comments.xml': `<w:comments ${W}><w:comment w:id="1" w:author="Ann" w:date="2020-01-01T00:00:00Z"><w:p>${r('Or what?')}</w:p></w:comment></w:comments>`
+  })
+  const markdown = docxToMarkdown(file)
+  const own = (id: string, anchor: string, from: number | null, text: string, more: Partial<OutComment> = {}): OutComment => ({ id, anchor, from, text, author: 'you', resolved: false, replies: [], ...more })
+  const comments = [
+    own('1', 'else', markdown.indexOf('else'), 'Or what?', { author: 'Ann', resolved: true, replies: [{ text: 'Or nothing.', author: 'you' }] }),
+    // The second "30 days", which the file writes in two runs.
+    own('2', '30 days', markdown.lastIndexOf('30 days'), 'Again <& why>?', { replies: [{ text: 'A reply.', author: 'Bob' }] }),
+    own('3', 'not in it', null, 'Lost words.', { suggestion: 'found words' })
+  ]
+  assert.deepEqual(docxNews(file, comments).map((each) => [each.id, each.known, each.replies.length, each.state]), [['1', true, 1, true], ['2', false, 1, null], ['3', false, 0, null]])
+
+  const out = docxWithComments(file, markdown, comments, 'Tom Reader')
+  assert.equal(out.unplaced, 1)
+  // The words of the document are as they were.
+  assert.equal(docxToMarkdown(out.file), markdown)
+  const back = docxComments(out.file, markdown)
+  assert.deepEqual(back.map((each) => [each.author, each.text, each.resolved, each.replies.map((reply) => `${reply.author}: ${reply.text}`)]), [
+    ['Ann', 'Or what?', true, ['Tom Reader: Or nothing.']],
+    ['Tom Reader', 'Again <& why>?', false, ['Bob: A reply.']],
+    ['Tom Reader', 'On “not in it”:\nLost words.\nSuggested text: found words', false, []]
+  ])
+  assert.equal(back[1].from, markdown.lastIndexOf('30 days'))
+  assert.equal(back[1].anchor, '30 days')
+  // Written once, there is nothing more to add. The reader goes by their name in the file now.
+  assert.deepEqual(docxNews(out.file, comments.slice(0, 2).map((each) => ({ ...each, author: each.author === 'you' ? 'Tom Reader' : each.author, replies: each.replies.map((reply) => ({ ...reply, author: reply.author === 'you' ? 'Tom Reader' : reply.author })) }))), [])
 })
 
 test('a backslash before a pipe in a table cell does not undo the escape of the pipe', () => {
