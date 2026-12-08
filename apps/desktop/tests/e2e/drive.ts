@@ -51,11 +51,16 @@ export async function launch(contextDir: string, kept: Record<string, string> = 
   await new Promise((resolve, reject) => ((socket.onopen = resolve), (socket.onerror = reject)))
   let next = 0
   const waiting = new Map<number, (reply: any) => void>() // eslint-disable-line @typescript-eslint/no-explicit-any
+  // Errors the page throws, kept for the report of a wait that never comes.
+  const problems: string[] = []
   socket.onmessage = (event) => {
     const reply = JSON.parse(String(event.data))
+    if (reply.method === 'Runtime.exceptionThrown') problems.push(reply.params.exceptionDetails.exception?.description ?? reply.params.exceptionDetails.text)
+    if (reply.method === 'Runtime.consoleAPICalled' && reply.params.type === 'error') problems.push(reply.params.args.map((arg: { value?: unknown; description?: string }) => String(arg.value ?? arg.description)).join(' '))
     const done = waiting.get(reply.id)
     if (typeof done === 'function') done(reply)
   }
+  socket.send(JSON.stringify({ id: ++next, method: 'Runtime.enable' }))
 
   /** Run an expression in the page and give back its value. */
   const page = <T = unknown>(expression: string): Promise<T> =>
@@ -86,7 +91,8 @@ export async function launch(contextDir: string, kept: Record<string, string> = 
       if (await page(expression)) return
       await pause(100)
     }
-    throw new Error(`It did not happen: ${what}`)
+    const seen = await page<string>(`JSON.stringify({ palette: document.querySelector('dialog.palette')?.open ?? null, tabs: [...document.querySelectorAll('.doc-tab')].map((each) => each.textContent), active: document.querySelector('.doc-tab.active')?.textContent ?? null, bar: document.querySelector('.center .bar')?.textContent ?? null, margin: [...document.querySelectorAll('.margin .tabs > *')].map((each) => each.textContent), errors: [...document.querySelectorAll('.error')].map((each) => each.textContent) })`).catch(() => 'the page did not answer')
+    throw new Error(`It did not happen: ${what}\nThe page: ${seen}\nErrors in the page: ${problems.join(' | ') || 'none'}`)
   }
 
   /** Press the first element that matches `selector` and reads exactly `text`. */

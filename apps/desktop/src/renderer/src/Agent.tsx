@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { EFFORTS } from '../../shared/effort'
 import { fileNamed } from '../../shared/named'
@@ -25,6 +25,44 @@ function reason(caught: unknown): string {
   if (!(caught instanceof Error)) return 'That did not work.'
   return caught.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '')
 }
+
+/** The conversation as it was said. It is drawn again only when a message changes, not with each letter typed. */
+const Transcript = memo(function Transcript({ session, who, project, files, onOpen }: { session: Session; who: string; project: string; files: string[]; onOpen: (path: string) => void }) {
+  return (
+    <>
+      {session.messages.map((message, index) => (
+        <div key={index} className={`said ${message.role}${message.waiting ? ' waiting' : ''}`}>
+          {/* Who speaks, so a long session shows where one message ends and the next begins. */}
+          {message.role === 'agent' && <p className="meta who">{who}</p>}
+          {message.tools.length > 0 && (
+            <details className="steps">
+              <summary>{message.tools.length === 1 ? '1 step' : `${message.tools.length} steps`}</summary>
+              {/* What the agent said while it worked. The answer is below, so it is not read twice. */}
+              {message.aside?.map((said, at) => <p key={`said${at}`} className="aside">{said}</p>)}
+              {message.tools.map((tool, step) => <p key={step}>{tool}</p>)}
+            </details>
+          )}
+          {message.role === 'agent' ? (
+            <div className="prose">
+              <Boundary what="This answer" of={message.text}>
+                <Rendered
+                  text={message.text}
+                  onName={(words) => {
+                    const path = fileNamed(words, project, files)
+                    return path === null ? null : () => onOpen(path)
+                  }}
+                />
+              </Boundary>
+            </div>
+          ) : (
+            <p>{message.text}</p>
+          )}
+          {message.waiting && <p className="meta">Waits until the agent has finished this turn.</p>}
+        </div>
+      ))}
+    </>
+  )
+})
 
 /**
  * The agent's side of the margin: invite one into the project, talk to it, approve its plan,
@@ -602,36 +640,7 @@ export function Agent(props: {
           <p>This address is for this session only, so another agent can work in another session at the same time: open that session and give that agent its own. It follows the same rules as an invited agent.</p>
         </details>
       )}
-      {session.messages.map((message, index) => (
-        <div key={index} className={`said ${message.role}${message.waiting ? ' waiting' : ''}`}>
-          {/* Who speaks, so a long session shows where one message ends and the next begins. */}
-          {message.role === 'agent' && <p className="meta who">{label(session)}</p>}
-          {message.tools.length > 0 && (
-            <details className="steps">
-              <summary>{message.tools.length === 1 ? '1 step' : `${message.tools.length} steps`}</summary>
-              {/* What the agent said while it worked. The answer is below, so it is not read twice. */}
-              {message.aside?.map((said, at) => <p key={`said${at}`} className="aside">{said}</p>)}
-              {message.tools.map((tool, step) => <p key={step}>{tool}</p>)}
-            </details>
-          )}
-          {message.role === 'agent' ? (
-            <div className="prose">
-              <Boundary what="This answer" of={message.text}>
-                <Rendered
-                  text={message.text}
-                  onName={(words) => {
-                    const path = fileNamed(words, project, files)
-                    return path === null ? null : () => onOpen(path)
-                  }}
-                />
-              </Boundary>
-            </div>
-          ) : (
-            <p>{message.text}</p>
-          )}
-          {message.waiting && <p className="meta">Waits until the agent has finished this turn.</p>}
-        </div>
-      ))}
+      <Transcript session={session} who={label(session)} project={project} files={files} onOpen={onOpen} />
       {session.running && <p className="meta working">Working…</p>}
 
       {/* What the reader let the agent do without asking. It can be taken back at any time. */}
