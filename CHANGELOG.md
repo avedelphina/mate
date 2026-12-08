@@ -5,6 +5,16 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## [0.47.1] - 2026-12-08
+
+### Fixed
+
+- Writing in a chat no longer lags with the length of the conversation. An answer is drawn once, not
+  again with each letter typed.
+- Opening the palette straight after an action that closed it no longer closes it again.
+- The packaging tools, and the DOMPurify that draws the diagrams, are at versions without the known
+  security holes.
+
 ## [0.47.0] - 2026-12-08
 
 ### Added
