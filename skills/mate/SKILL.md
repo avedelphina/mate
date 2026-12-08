@@ -35,7 +35,7 @@ below hold either way.
   person applies your suggestion with one click. Answer an existing comment
   with `mate_reply`, not a new comment. `mate_comments` lists them all.
   A comment is private until the person shares it.
-- **Write** inside your own project with `mate_write`, `mate_move` and
+- **Write** inside your own project with `mate_write`, `mate_rename`, `mate_move` and
   `mate_delete`. First propose a plan with `mate_plan` and wait. `mate_status`
   says when it is approved. Anything else you write is held for the person.
 - **Show** them something that is not the draft in a *pane*: a markdown file

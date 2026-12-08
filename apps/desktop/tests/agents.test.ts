@@ -72,10 +72,21 @@ test('each agent is asked to plan first, and its output is read as the same even
     { type: 'tool', name: 'read_file', detail: 'draft/note.md' }
   ])
   assert.deepEqual(AGENTS.hermes.read('{"type": "result", "session_id": "s", "exit_code": 0, "text": "Done."}'), [])
-  assert.deepEqual(AGENTS.codex.read('{"id":"0","msg":{"type":"agent_message","message":"Here is a plan."}}'), [
+  // codex-cli 0.174: the session, a shell, an edit, a call of Mate's tool, the answer, and a failure.
+  assert.deepEqual(AGENTS.codex.read('{"type":"thread.started","thread_id":"t-1"}'), [{ type: 'session', id: 't-1' }])
+  assert.deepEqual(AGENTS.codex.read('{"type":"item.started","item":{"id":"i0","type":"command_execution","command":"ls draft"}}'), [
+    { type: 'tool', name: 'shell', detail: 'ls draft' }
+  ])
+  assert.deepEqual(AGENTS.codex.read('{"type":"item.started","item":{"id":"i1","type":"file_change","changes":[{"path":"/p/a.md","kind":"add"}]}}'), [
+    { type: 'tool', name: 'edit', detail: '/p/a.md' }
+  ])
+  assert.deepEqual(AGENTS.codex.read('{"type":"item.started","item":{"id":"i2","type":"mcp_tool_call","server":"mate-files","tool":"mate_rename","arguments":{"path":"projects/a/draft/a.md","name":"b.md"}}}'), [
+    { type: 'tool', name: 'mate_rename', detail: 'projects/a/draft/a.md b.md' }
+  ])
+  assert.deepEqual(AGENTS.codex.read('{"type":"item.completed","item":{"id":"i3","type":"agent_message","text":"Here is a plan."}}'), [
     { type: 'text', text: 'Here is a plan.\n\n' }
   ])
-  assert.deepEqual(AGENTS.codex.read('{"id":"0","msg":{"type":"error","message":"last status: 401 Unauthorized"}}'), [
+  assert.deepEqual(AGENTS.codex.read('{"type":"turn.failed","error":{"message":"last status: 401 Unauthorized"}}'), [
     { type: 'error', message: 'last status: 401 Unauthorized' }
   ])
   assert.deepEqual(AGENTS.hermes.read('session_id: 20261012_161941_75fc3d'), [])

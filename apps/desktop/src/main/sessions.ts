@@ -7,6 +7,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import { Acp, type Ask, type Door, type Models } from './acp'
 import { AGENTS, CLAUDE_EFFORTS, CLAUDE_MODELS, SSH, agentEnvironment, isHost, isModel, sshArgs, type AgentKind } from './agents'
+import { grantAgent } from './grants'
 import { FILE_TYPES, PICTURE_TYPES, inCloudOnly, keptDisk, paneIsLocked, realInside, resolveInside } from './context'
 import { placeOf } from './contextIndex'
 import { readableFolders, referencesAsWords } from './references'
@@ -127,6 +128,8 @@ Where things are, from your working folder:
 - ../../shelf/ is the shelf: the current reference for the whole context. What is true now is there.
 - ../../templates/, if it is there, holds the reviewer's templates. Start a new draft from the one that
   fits. {{title}} and {{date}} in a template are the draft's name and today's date.
+- If you have tools named mate_rename, mate_move and mate_delete, use them to rename, move or delete a file of this
+  project. The reviewer can revert each one. Do not empty a file in place of deleting it.
 - If you have a tool named mate_search, use it to find what the context says about something. It
   finds by meaning too, across English, Czech and Slovak, and gives each passage with its file.
 - The text of every PDF and Word file of the context is in ../../.indexes/text/, under the file's own
@@ -850,6 +853,13 @@ async function pictureOn(contextDir: string, project: string, relative: string):
   return { path: full, relative, mimeType: PICTURE_TYPES[path.extname(relative).toLowerCase()], data: bytes.toString('base64') }
 }
 
+/** The doors an agent that stays is given: the reader's tools, and the tools that move the files of its project. */
+async function acpDoors(contextDir: string, project: string, id: string): Promise<Door[]> {
+  const reader = await doors.forAgent(contextDir, project, id)
+  const moves = grantAgent({ contextDir, project, id })
+  return [...(reader ? [{ name: 'mate', ...reader }] : []), { name: 'mate-files', ...moves }]
+}
+
 /** One turn of the agent. The reader's message is already in the session. */
 async function begin(
   contextDir: string,
@@ -863,11 +873,18 @@ async function begin(
   let settle!: (session: Session) => void
   const finished = new Promise<Session>((resolve) => (settle = resolve))
   turns.set(id, { session, contextDir, finished })
+  // The tokens of this turn, and the file of its tools, are taken back when it ends.
+  let moves: ReturnType<typeof grantAgent> | undefined
+  let config: string | undefined
   const release = () => {
     turns.delete(id)
     unwatch(contextDir, snapshot)
     running.delete(id)
     session.running = false
+    moves?.revoke()
+    moves = undefined
+    if (config) void rm(config, { force: true }).catch(() => {})
+    config = undefined
   }
 
   const mayWrite = session.planApproved
@@ -932,7 +949,7 @@ async function begin(
     watch(contextDir, snapshot)
     if (acp) {
       // It takes a few seconds to start. The turn is under way meanwhile, and can be stopped.
-      conn = live.get(id)?.alive ? live.get(id)! : Acp.start(adapter.command, acp, projectDir, agentEnvironment(), await doors.forAgent(contextDir, project, id))
+      conn = live.get(id)?.alive ? live.get(id)! : Acp.start(adapter.command, acp, projectDir, agentEnvironment(), await acpDoors(contextDir, project, id))
       live.set(id, conn)
       child = conn.child
       running.set(id, child)
@@ -940,13 +957,19 @@ async function begin(
       // The context is trusted no more, or never was: an agent that stayed is sent away.
       live.get(id)?.close()
       live.delete(id)
-      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path }
+      moves = session.host ? undefined : grantAgent({ contextDir, project, id })
+      if (moves) {
+        config = path.join(folder(contextDir, project, id), 'mate-files.json')
+        await writeFile(config, JSON.stringify({ mcpServers: { 'mate-files': { type: 'http', url: moves.url, headers: { Authorization: `Bearer ${moves.token}` } } } }), { mode: 0o600 })
+      }
+      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config, mcpUrl: moves?.url }
       child = session.host
         ? spawn(SSH.command, sshArgs(session.host, adapter.command, adapter.remoteArgs!(session.agentSession)), {
             env: agentEnvironment()
           })
         : await (async () => {
             const env = agentEnvironment()
+            if (moves) env.MATE_FILES_TOKEN = moves.token
             const [command, ...before] = [...((await adapter.within?.(env, turn)) ?? []), adapter.command]
             return spawn(command, [...before, ...adapter.args(turn)], { cwd: projectDir, env })
           })()

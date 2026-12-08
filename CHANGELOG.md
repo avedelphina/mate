@@ -5,6 +5,14 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## [Unreleased]
+
+### Added
+
+- An agent can rename, move and delete the files of its own project, with `mate_rename`, `mate_move`
+  and `mate_delete`, once the plan is approved. Claude, Codex, Kimi and Hermes get these tools when Mate
+  starts them; each change is kept or held the same way as a write, and you can revert it file by file.
+
 ## [0.47.1] - 2026-12-08
 
 ### Fixed

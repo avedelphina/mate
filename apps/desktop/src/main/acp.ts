@@ -13,7 +13,7 @@ import readline from 'node:readline'
 type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** Where an agent reaches Mate's tools over MCP, and the token it shows there. */
-export type Door = { url: string; token: string }
+export type Door = { name?: string; url: string; token: string; revoke?: () => void }
 
 /** Something the agent will not do until the reader has said yes or no. */
 /** `choices` is there when the agent asks a question with answers to pick from (Kimi). `kind` is what the agent says the step is: execute, edit, fetch and so on. */
@@ -103,32 +103,33 @@ export class Acp {
   /** Settles when the agent has answered and a conversation is open. Until then nothing else is sent. */
   readonly ready: Promise<void>
 
-  private constructor(child: ChildProcess, cwd: string, door: Door | null) {
+  private constructor(child: ChildProcess, cwd: string, doors: Door[]) {
     this.child = child
     child.stdin?.on('error', () => {})
     child.stderr?.on('data', (chunk: Buffer) => (this.complaint = (this.complaint + chunk.toString()).slice(-600)))
     readline.createInterface({ input: child.stdout! }).on('line', (line) => this.take(line))
     const end = (why: string) => {
+      for (const door of doors) door.revoke?.()
       this.gone ??= new Error(why)
       for (const each of this.waiting.values()) each.reject(this.gone)
       this.waiting.clear()
     }
     child.on('error', () => end('The agent is not on this computer, or could not be started.'))
     child.on('close', (_code, signal) => end(signal ? 'Stopped.' : `The agent stopped.${this.complaint ? `\n\n${this.complaint.trim()}` : ''}`))
-    this.ready = this.open(cwd, door)
+    this.ready = this.open(cwd, doors)
     // Whoever starts a turn hears of a failure there. Nobody else has to.
     this.ready.catch(() => {})
   }
 
   /**
    * Start the agent in a folder. It is there at once, to be stopped, and `ready` when it can be spoken to.
-   * `door` is Mate's door for it, which only reads: the agent gets its tools, search by meaning among them.
+   * `doors` are Mate's doors for it: each is a server of its tools, and each is taken back when the agent stops.
    */
-  static start(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, door: Door | null = null): Acp {
-    return new Acp(spawn(command, args, { cwd, env }), cwd, door)
+  static start(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, doors: Door[] = []): Acp {
+    return new Acp(spawn(command, args, { cwd, env }), cwd, doors)
   }
 
-  private async open(cwd: string, door: Door | null): Promise<void> {
+  private async open(cwd: string, doors: Door[]): Promise<void> {
     const init = await this.request('initialize', {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
@@ -137,7 +138,7 @@ export class Acp {
     this.takesPictures = (init as { agentCapabilities?: { promptCapabilities?: { image?: boolean } } }).agentCapabilities?.promptCapabilities?.image === true
     // ponytail: always a new conversation. `session/load` brings one back, but on Hermes 0.21.5 a
     // loaded session cannot reach a custom provider (401). Load it when that works.
-    const mcpServers = door ? [{ type: 'http', name: 'mate', url: door.url, headers: [{ name: 'Authorization', value: `Bearer ${door.token}` }] }] : []
+    const mcpServers = doors.map((door) => ({ type: 'http', name: door.name ?? 'mate', url: door.url, headers: [{ name: 'Authorization', value: `Bearer ${door.token}` }] }))
     const made = await this.request('session/new', { cwd, mcpServers })
     if (typeof made.sessionId !== 'string') throw new Error('The agent opened no conversation.')
     this.sessionId = made.sessionId
