@@ -31,7 +31,7 @@ export function PaneBar(props: {
         </>
       ) : (
         <>
-          <p className="actions">
+          <p className="actions links">
             <button className="quiet" onClick={() => typing.begin(pane.text)}>Edit</button>
             <button className="quiet" onClick={onReveal}>Show in {manager}</button>
           </p>

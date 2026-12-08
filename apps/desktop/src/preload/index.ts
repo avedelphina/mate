@@ -51,6 +51,9 @@ contextBridge.exposeInMainWorld('mate', {
   makeFolder: (project: string, where: string) => ipcRenderer.invoke('folder:make', project, where),
   writePane: (project: string, name: string, base: string, text: string, draft?: string) =>
     ipcRenderer.invoke('pane:write', project, name, base, text, draft),
+  makePane: (project: string, name: string, draft?: string) => ipcRenderer.invoke('pane:make', project, name, draft),
+  renamePane: (project: string, from: string, name: string, draft?: string) => ipcRenderer.invoke('pane:rename', project, from, name, draft),
+  deletePane: (project: string, name: string, draft?: string) => ipcRenderer.invoke('pane:delete', project, name, draft),
   lockPane: (project: string, name: string, locked: boolean, draft?: string) => ipcRenderer.invoke('pane:lock', project, name, locked, draft),
   tickPane: (project: string, name: string, base: string, at: number, draft?: string) =>
     ipcRenderer.invoke('pane:tick', project, name, base, at, draft),
@@ -152,7 +155,7 @@ contextBridge.exposeInMainWorld('mate', {
   stopTurn: (id: string) => ipcRenderer.invoke('session:stop', id),
   answerAsk: (id: string, ask: string, allow: boolean, choice?: string, scope?: 'kind' | 'all') => ipcRenderer.invoke('session:answer', id, ask, allow, choice, scope),
   allowNoMore: (project: string, id: string) => ipcRenderer.invoke('session:allow-off', project, id),
-  listModels: (agent: 'hermes' | 'kimi') => ipcRenderer.invoke('session:models', agent),
+  listModels: (agent: 'hermes' | 'kimi' | 'claude') => ipcRenderer.invoke('session:models', agent),
   tuneSession: (project: string, id: string, model: string | null, effort: string | null) =>
     ipcRenderer.invoke('session:tune', project, id, model, effort),
   revertChange: (project: string, id: string, index: number) => ipcRenderer.invoke('session:revert', project, id, index),

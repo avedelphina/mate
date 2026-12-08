@@ -89,7 +89,7 @@ export function Graph(props: { project: string; open: string | null; onOpen: (pa
       <div className="scroll">
         <div className="graph">
           {error && <p className="error">{error}</p>}
-          {shown && shown.nodes.length === 0 && <p className="meta">No document links to another yet. A link is [[name]] in the text of a document.</p>}
+          {shown && shown.nodes.length === 0 && <div className="empty"><p>No document links to another yet. A link is [[name]] in the text of a document.</p></div>}
           {data && data.total > data.nodes.length && <p className="meta">The {data.nodes.length} most linked of {data.total} documents are drawn.</p>}
           {shown && shown.nodes.length > 0 && (
             <svg

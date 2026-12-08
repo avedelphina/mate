@@ -9,14 +9,14 @@ function nameOf(path: string, all: string[]): string {
 }
 
 /** The files the reader has open in this project, one tab each. Opening a file adds one; the cross takes it away. */
-export function Tabs(props: { paths: string[]; current: string | null; onOpen: (path: string) => void; onClose: (path: string) => void }) {
-  const { paths, current, onOpen, onClose } = props
+export function Tabs(props: { paths: string[]; current: string | null; preview: string | null; onOpen: (path: string) => void; onKeep: (path: string) => void; onClose: (path: string) => void }) {
+  const { paths, current, preview, onOpen, onKeep, onClose } = props
   if (paths.length < 2) return null
   return (
     <div className="doc-tabs" role="tablist" aria-label="Open files">
       {paths.map((path) => (
-        <span key={path} className={path === current ? 'doc-tab active' : 'doc-tab'} onAuxClick={(event) => event.button === 1 && onClose(path)}>
-          <button role="tab" aria-selected={path === current} title={path} onClick={() => onOpen(path)}>
+        <span key={path} className={`doc-tab${path === current ? ' active' : ''}${path === preview ? ' preview' : ''}`} onDoubleClick={() => onKeep(path)} onAuxClick={(event) => event.button === 1 && onClose(path)}>
+          <button role="tab" aria-selected={path === current} title={path === preview ? `${path}. A preview: the next file you open takes its place. Double click to keep it.` : path} onClick={() => onOpen(path)}>
             {nameOf(path, paths)}
           </button>
           <button className="close" aria-label={`Close ${path.split('/').pop()}`} title="Close" onClick={() => onClose(path)}>

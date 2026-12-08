@@ -151,6 +151,8 @@ export type SessionRow = {
   agent: AgentKind | null
   host: string | null
   created: string
+  /** When something last happened in it. The list is in this order. */
+  last: string
   running: boolean
   planApproved: boolean
   title: string | null
@@ -268,6 +270,10 @@ export type MateApi = {
   /** Type in a pane. `base` is the text the reader began from. */
   writePane: (project: string, name: string, base: string, text: string, draft?: string) => Promise<DocumentView>
   /** Keep agents from writing a pane (their write is held for the reader), or let them write it again. */
+  makePane: (project: string, name: string, draft?: string) => Promise<DocumentView>
+  renamePane: (project: string, from: string, name: string, draft?: string) => Promise<DocumentView>
+  /** Null when the reader chose Cancel in the dialog. */
+  deletePane: (project: string, name: string, draft?: string) => Promise<DocumentView | null>
   lockPane: (project: string, name: string, locked: boolean, draft?: string) => Promise<DocumentView>
   tickPane: (project: string, name: string, base: string, at: number, draft?: string) => Promise<DocumentView>
   writeSteering: (project: string, name: string, base: string, text: string, draft?: string) => Promise<DocumentView>
@@ -411,7 +417,7 @@ export type MateApi = {
   answerAsk: (id: string, ask: string, allow: boolean, choice?: string, scope?: 'kind' | 'all') => Promise<void>
   allowNoMore: (project: string, id: string) => Promise<Session>
   /** What Hermes on this computer offers to think with. Hermes is started to be asked, the first time. */
-  listModels: (agent: 'hermes' | 'kimi') => Promise<Models>
+  listModels: (agent: 'hermes' | 'kimi' | 'claude') => Promise<Models>
   /** The model and the effort of a conversation, from its next turn on. Null gives the choice back to the agent. */
   tuneSession: (project: string, id: string, model: string | null, effort: string | null) => Promise<Session>
   revertChange: (project: string, id: string, index: number) => Promise<Session>

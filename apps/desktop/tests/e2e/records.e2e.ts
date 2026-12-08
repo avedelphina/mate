@@ -55,10 +55,10 @@ test('the records of a repository: a list of what needs the reader, IDs that ope
   try {
     await app.until(`document.querySelector('.rail h2')?.textContent === 'ctx'`, 'the context is open')
     await app.press('.rail .row', 'arch')
-    await app.until(`[...document.querySelectorAll('.tree-view button')].some((each) => each.textContent.startsWith('Records'))`, 'the Records button, once two files name an id')
+    await app.until(`[...document.querySelectorAll('.steering button')].some((each) => each.textContent.startsWith('Records'))`, 'the Records button, once two files name an id')
 
     // What needs the reader is on top: the register item is past its due day, and it has no owner and no decision.
-    await app.page(`[...document.querySelectorAll('.tree-view button')].find((each) => each.textContent.startsWith('Records')).click()`)
+    await app.page(`[...document.querySelectorAll('.steering button')].find((each) => each.textContent.startsWith('Records')).click()`)
     await app.until(`document.querySelector('.records h1')?.textContent === 'Records'`, 'the records page')
     const needs = await app.page<string>(`document.querySelector('.records ul')?.textContent ?? ''`)
     assert.match(needs, /REG-0001.*due 2026-02-01, past/)
@@ -84,7 +84,7 @@ test('the records of a repository: a list of what needs the reader, IDs that ope
     assert.equal(await app.page(`document.querySelectorAll('.record-head .field.late').length`), 1)
 
     // A record is made with the repository's tool, and opens.
-    await app.page(`[...document.querySelectorAll('.tree-view button')].find((each) => each.textContent.startsWith('Records')).click()`)
+    await app.page(`[...document.querySelectorAll('.steering button')].find((each) => each.textContent.startsWith('Records')).click()`)
     await app.until(`!!document.querySelector('.records h1')`, 'the records page again')
     await app.press('.records .acts button', 'New record…')
     await app.until(`!!document.querySelector('.records input[aria-label="Title of the record"]')`, 'the form')

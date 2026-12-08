@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { keptDisk, lockPane, moveEntry, paneIsLocked, placeOnDisk, readContextFile, readNote, readProject, tickPane, writeNote, writePane } from '../src/main/context.ts'
+import { createPane, deletePane, keptDisk, lockPane, renamePane, moveEntry, paneIsLocked, placeOnDisk, readContextFile, readNote, readProject, tickPane, writeNote, writePane } from '../src/main/context.ts'
 import { refreshIndex, searchIndex } from '../src/main/contextIndex.ts'
 import { judge, startSession } from '../src/main/sessions.ts'
 
@@ -117,3 +117,38 @@ test('the reader types in a pane, and can lock it so that an agent\'s write wait
   }
 })
 
+
+test('the reader starts, renames and removes a pane, and its lock follows it', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'mate-'))
+  try {
+    await mkdir(path.join(root, 'projects/review/draft'), { recursive: true })
+    await writeFile(path.join(root, 'projects/review/draft/a.md'), '# A\n')
+    const names = async () => (await readProject(root, 'review')).panes.map((each) => each.name)
+
+    await createPane(root, 'review', 'Plan')
+    assert.deepEqual(await names(), ['Plan.md'])
+    assert.equal(await readFile(path.join(root, '.mate/projects/review/panes/Plan.md'), 'utf8'), '# Plan\n')
+    assert.equal(existsSync(path.join(root, 'projects/review/panes')), false, 'nothing of it is in the project')
+    await assert.rejects(createPane(root, 'review', 'plan.md'), /already there/)
+    await assert.rejects(createPane(root, 'review', '../x'), /Name the pane/)
+    await assert.rejects(createPane(root, 'review', 'x.notes'), /Name the pane/)
+
+    await lockPane(root, 'review', 'Plan.md', true)
+    await renamePane(root, 'review', 'Plan.md', 'Roadmap')
+    assert.deepEqual(await names(), ['Roadmap.md'])
+    assert.equal(await readFile(path.join(root, '.mate/projects/review/panes/.locked'), 'utf8'), 'Roadmap.md\n', 'the lock follows the name')
+    await createPane(root, 'review', 'Other')
+    await assert.rejects(renamePane(root, 'review', 'Roadmap.md', 'Other'), /already there/)
+    await assert.rejects(renamePane(root, 'review', 'missing.md', 'X'), /not in this project/)
+
+    const trashed: string[] = []
+    const trash = async (file: string) => (trashed.push(file), rm(file))
+    await deletePane(root, 'review', 'Roadmap.md', trash)
+    assert.deepEqual(await names(), ['Other.md'])
+    assert.equal(trashed.length, 1)
+    assert.equal(existsSync(path.join(root, '.mate/projects/review/panes/.locked')), false, 'its lock is lifted')
+    await assert.rejects(deletePane(root, 'review', '../a.md', trash), /not in this project/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

@@ -1022,6 +1022,16 @@ folder only. A path that is no longer in the project's files is not shown. The p
 `openFile` or `openOther`, as a click in the tree does, so nothing about a file changes. The state of the
 page (scroll, selection) is not kept for a tab.
 
+A file opened by a click is a *preview*, as in VS Code: its tab is in italics, and the next file opened by
+a click takes its place. A double click on the tab or on the row in the tree keeps it, and so does typing
+in it. The tab that is the preview is kept with the paths (`{ paths, preview }`; an earlier version kept
+the list alone, and it is still read).
+
+*Compare…* in the bar of a document puts another markdown file of the project beside the page
+(`.app.comparing`, a column that is a second `.center`). It is read with `readFile` and drawn with
+`Rendered`, and it is read again when the open document changes. It has no comments and no typing: the
+page keeps those. It is not kept when the project changes.
+
 A folder can be pinned above the files of a project (*Pin to the Top* in its menu). The pins are kept in
 the context's private folder, `.mate/projects/NAME/pins.json`, as a list of paths from the project, and not
 in the project (rule 14). `readPins` keeps only what is a path of the project, `setPin` pins only a folder
@@ -1591,6 +1601,20 @@ markdown. No program of the agent's is run for either.
 Apart from that a pane is read, not reviewed: no comment is written into
 it, and it is not typed in.
 
+The reader arranges the panes of a project in the window. *The order, the closed panes and the panes
+beside the margin* are kept in `localStorage` for each context and project (`mate.panes:…`), as the tabs
+are, since they say nothing about the files. A cross closes a pane: it leaves the bar, its file stays, and
+the + lists it again (a pane an agent writes again comes back by itself). *Show Beside* puts a pane in a
+column of its own at the right of the margin, and the margin is widened to make room (up to 1600 px, and
+never so wide that the page has less than 480 px). The right click menu of a tab, and the menu of a
+column, also move a pane left or right, rename it, show its file, and remove it.
+
+The reader can start, rename and remove a pane (`createPane`, `renamePane`, `deletePane` in `context.ts`;
+`pane:make`, `pane:rename`, `pane:delete`). They work only from the window, and not while an agent works
+in the context, which may be writing the pane. A name is checked as any file name of Mate is, and ends in
+`.md`. A rename takes the lock along. Removing asks in a dialog of the system and puts the file in the
+Trash, with its lock lifted.
+
 ## Scripts
 
 What is done the same way each time is a script: a file in the project's
@@ -1659,6 +1683,21 @@ can give it the page: Open in the page, and Back to the margin. With the
 conversation on the page, the margin is free for a pane beside it. A
 project with no draft opens with the conversation on the page. Picking a
 file puts that file on the page and the conversation back in the margin.
+
+The head of a conversation (the way back, what was first asked, who may do
+what, and the move to the page) stays at the top while it scrolls, and the
+box to write in stays at the foot. A plan waiting for approval is said in a
+bar over the box. The conversation follows its end while the reader is at
+the end, however late an answer is drawn; scrolled up to read, it stays
+where they are. The browser's scroll anchoring is off there, or it would
+read the growth as the reader moving.
+
+The Sessions tab starts a conversation first: the agents, and where one
+works, folded. Then the sessions, by when each was last spoken in (the time
+of its file, and now while it works), and the open project's first. What
+holds for every agent in the context, trust, several projects at once,
+privacy and the endpoint, is folded at the foot, open while a private
+context lets no agent in.
 
 A file the agent names in its answer opens from there, when the name is
 written as code and names exactly one file of the open project: by its
@@ -1984,7 +2023,13 @@ side bar material (`vibrancy` in `createWindow`), tinted with paper in
 `styles.css`; elsewhere it is paper. The bar over each column is one
 toolbar, and what can be done from it sits in a capsule of pictures, each
 named by its words for a screen reader and a tooltip. The margin's tabs
-are a segmented control.
+are a segmented control. The pages of a project (Records, Graph,
+References) are rows in the rail, like Intents and Principles.
+
+`styles.css` keeps a short ladder: type at 11, 12, 13 and 14 pixels for
+what you press, 15 to 17 for what you read, 18 and 26 for titles; corners of 6 (a row), 8 (a
+field), 12 (a card) and 16 (what floats), and capsules. A quiet button in
+running text is drawn as a link. Use these before adding a new size.
 
 A button names itself with `title`. `tooltip.ts` shows that title as one
 tooltip of our own, in the top layer, after a short pause, and holds the

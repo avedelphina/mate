@@ -100,6 +100,16 @@ const short = (value: unknown) => (typeof value === 'string' ? value : JSON.stri
  */
 // ponytail: trust changes Hermes only. Claude and Codex keep their limits in every context.
 // Give each its own `acp` when someone works with them that way.
+/** What Claude Code is offered in the picker: its own aliases, so the newest of each is meant. Not asked of the CLI. */
+export const CLAUDE_MODELS = [
+  { id: 'fable', name: 'Fable', from: 'Anthropic' },
+  { id: 'opus', name: 'Opus', from: 'Anthropic' },
+  { id: 'sonnet', name: 'Sonnet', from: 'Anthropic' },
+  { id: 'haiku', name: 'Haiku', from: 'Anthropic' }
+]
+/** The steps `claude --effort` takes. A shorter list than Hermes has. */
+export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
+
 export const AGENTS: Record<AgentKind, Adapter> = {
   claude: {
     label: 'Claude',
@@ -113,6 +123,8 @@ export const AGENTS: Record<AgentKind, Adapter> = {
       turn.mayWrite ? 'acceptEdits' : 'plan',
       '--tools',
       'Read,Glob,Grep,Edit,Write',
+      ...(isModel(turn.model) ? ['--model', turn.model] : []),
+      ...(turn.effort && CLAUDE_EFFORTS.includes(turn.effort) ? ['--effort', turn.effort] : []),
       '--add-dir',
       turn.contextDir,
       ...(turn.references ?? []),

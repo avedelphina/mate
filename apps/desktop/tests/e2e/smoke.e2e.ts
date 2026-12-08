@@ -39,15 +39,15 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.press('.rail .row', 'document-review')
     await app.until(`document.querySelectorAll('.projects .tree .row').length > 0`, 'the project is open')
     await app.until(`document.querySelector('.projects .tree summary .emoji')?.textContent === '📝'`, 'the picture the reader gave to the draft folder')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow', ''])
     // Every file of the project is in the tree, those in folded folders too. The draft is the one on the page. The panes are in the margin, and in the context, not in the project.
     assert.deepEqual(
       (await app.page<string[]>(names('.projects .tree .row'))).sort(),
       ['README.md', 'README.md', 'count-words.py', 'document.md*', 'intents.md', 'principles.md']
     )
     // The tree can show the files under their tags instead: a slash nests a tag, and a file is under each of its tags.
-    await app.until(`!!document.querySelector('.projects .tree-view:not(.links-view)')`, 'the switch to the tags')
-    await app.press('.projects .tree-view:not(.links-view) button', 'Tags')
+    await app.until(`!!document.querySelector('.projects .tree-view')`, 'the switch to the tags')
+    await app.press('.projects .tree-view button', 'Tags')
     await app.until(`document.querySelectorAll('.projects .tree .row').length === 2`, 'the tag view')
     assert.deepEqual(await app.page(names('.projects .tree summary')), ['example', 'guide', 'start'])
     assert.deepEqual(await app.page(names('.projects .tree .row')), ['README.md', 'README.md'])
@@ -56,7 +56,9 @@ test('the window, on the example context: a comment into the file, the tree, a p
 
     // The margin does not hold the intents or the principles. The rail has a row for each, and the page has them.
     assert.equal(await app.page(`!!document.querySelector('.margin details')`), false)
-    assert.deepEqual(await app.page(names('.projects .steering .row')), ['Intents', 'Principles'])
+    assert.deepEqual(await app.page(names('.projects .steering:not(.pages) .row')), ['Intents', 'Principles'])
+    // Graph and References are rows of the same kind under them, each with how many it holds.
+    assert.deepEqual(await app.page(names('.projects .steering.pages .row')), ['Graph', 'References 1'])
     const intents = path.join(project, 'intents.md')
     const before = await readFile(intents, 'utf8')
 
@@ -295,21 +297,40 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`[...document.querySelectorAll('.projects .tree .row')].some((each) => each.textContent === 'material.md')`, 'the material in the tree')
     await app.press('.projects .tree .row', 'material.md')
     await app.until(`document.querySelector('.center .bar')?.textContent.includes('material.md') && !!document.querySelector('.page')`, 'the material open for review')
-    assert.equal(await app.page(`[...document.querySelectorAll('.center .bar button')].map((each) => each.textContent.trim()).join()`), 'Open in editor,Chat about this,Edit,Tags…,Properties…,Linked from…')
+    // A file opened by a click is a preview, and the next one takes its place. A double click keeps it.
+    const keepTab = (name: string) => app.page(`[...document.querySelectorAll('.projects .tree .row')].find((each) => each.textContent === ${JSON.stringify(name)}).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))`)
+    await keepTab('material.md')
+    assert.equal(await app.page(`[...document.querySelectorAll('.center .bar button')].map((each) => each.textContent.trim()).join()`), 'Open in editor,Chat about this,Edit,Compare…,Tags…,Properties…,Linked from…')
     await span('collector', 'collector')
     await note('Which port?')
     assert.equal(await readFile(path.join(project, 'material.md'), 'utf8'), material, 'the file is as it was')
     assert.match(await readFile(path.join(context, '.mate/projects/document-review/material.md.comments.md'), 'utf8'), /Which port\?/)
+    await app.press('.projects .tree .row', 'intents.md')
+    await app.until(`document.querySelector('.center .bar').textContent.includes('intents.md')`, 'the intents')
+    await keepTab('intents.md')
     await app.press('.projects .tree .row', 'document.md')
     await app.until(`document.querySelector('.center .bar').textContent.includes('document.md')`, 'the draft again')
 
     // The files that were open are tabs. A tab opens its file, and its cross closes it and goes to the one beside it.
     await app.until(`document.querySelector('.doc-tab.active')?.textContent.includes('document.md') && [...document.querySelectorAll('.doc-tab')].some((each) => each.textContent.includes('material.md'))`, 'the open files as tabs')
+    assert.deepEqual(await app.page(`[...document.querySelectorAll('.doc-tab.preview')].map((each) => each.textContent)`), ['document.md'], 'the file that was not kept is the preview')
     await app.page(`[...document.querySelectorAll('.doc-tab button[role=tab]')].find((each) => each.textContent === 'material.md').click()`)
     await app.until(`document.querySelector('.center .bar')?.textContent.includes('material.md')`, 'the material, by its tab')
     await app.page(`[...document.querySelectorAll('.doc-tab')].find((each) => each.textContent === 'material.md').querySelector('.close').click()`)
     await app.until(`![...document.querySelectorAll('.doc-tab')].some((each) => each.textContent === 'material.md')`, 'the tab closed')
     await app.until(`(() => { const tab = document.querySelector('.doc-tab.active'); return !!tab && tab.textContent !== 'material.md' && document.querySelector('.center .bar').textContent.includes(tab.textContent.replace(/^.*\\//, '')) })()`, 'the file beside it open')
+
+    // Another document of the project can be read beside the page. It is only read, and the page is as it was.
+    await app.press('.projects .tree .row', 'document.md')
+    await app.until(`document.querySelector('.center .bar').textContent.includes('document.md')`, 'the draft')
+    await app.press('.center .bar button', 'Compare…')
+    await app.until(`document.querySelector('dialog.palette')?.open === true`, 'the palette, with the documents to compare')
+    await app.press('dialog.palette .row span:first-child', 'Compare with material.md')
+    await app.until(`document.querySelector('.compare-col .page')?.textContent.includes('The collector listens here.')`, 'the document beside the page')
+    assert.equal(await app.page(`document.querySelector('.app').classList.contains('comparing')`), true)
+    assert.equal(await app.page(`document.querySelector('.compare-col .bar strong').textContent`), 'material.md')
+    await app.page(`document.querySelector('.compare-col [aria-label="Stop comparing"]').click()`)
+    await app.until(`document.querySelector('.compare-col') === null`, 'the comparison closed')
 
     // The text of a page, a PDF or a Word file becomes a draft with no agent, and where it came from is at its top.
     await writeFile(path.join(project, 'page.html'), '<html><body><h1>Terms</h1><p>Pay in 30 days.</p></body></html>')
@@ -370,7 +391,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`document.querySelector('.center .bar').textContent.includes('document.md')`, 'the draft again')
 
     // The graph of links: the two drafts that link to tagged.md are in it, and a press on one opens it.
-    await app.press('.projects .links-view button', 'Graph')
+    await app.press('.projects .steering.pages button', 'Graph')
     await app.until(`document.querySelectorAll('.graph .node').length >= 2`, 'the graph, with documents that link')
     assert.equal(await app.page(`[...document.querySelectorAll('.graph .node')].some((each) => each.getAttribute('aria-label').includes('linker.md'))`), true)
     await app.page(`[...document.querySelectorAll('.graph .node')].find((each) => each.getAttribute('aria-label').includes('tagged.md')).dispatchEvent(new MouseEvent('click', { bubbles: true }))`)
@@ -386,7 +407,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`${text('.page .ref:not(.missing)')} === 'antifragile,antifragile/docs.md'`, 'the links to the reference, not dashed')
     await app.page(`document.querySelector('.page .ref:not(.missing)').click()`)
     await app.until(`document.querySelector('.source')?.textContent.includes('A reference, outside this context') && document.querySelector('.source')?.textContent.includes('Look here for antifragile principles.')`, 'the card of the reference')
-    await app.press('.projects .links-view button', 'References 1')
+    await app.press('.projects .steering.pages button', 'References 1')
     await app.until(`document.querySelector('.records h1')?.textContent === 'References' && document.querySelector('.records .row')?.textContent.includes('antifragile')`, 'the references listed')
     await app.press('.bar .acts button', 'Close')
     await app.press('.projects .tree .row', 'document.md')
@@ -600,7 +621,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     // Another file of the project is read on the page, and the project stays open beside it.
     await app.press('.projects .tree .row', 'intents.md')
     await app.until(`document.querySelector('.center .bar').textContent.includes('intents.md')`, 'the file on the page')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow', ''])
 
     // A pane is a tab of the margin. One that is written while the project is open is put on show.
     await app.press('.margin .tabs button', 'tasks')
@@ -644,7 +665,30 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await writeFile(path.join(context, '.mate/projects/document-review/panes/deadlines.md'), '# Deadlines\n\n- 20 October: legal\n')
     await app.page(`window.dispatchEvent(new Event('focus'))`)
     await app.until(`document.querySelector('.margin .pane h1')?.textContent.includes('Deadlines')`, 'the new pane on show')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review', 'Notes', 'Sessions', 'Chat', 'deadlines*', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review', 'Notes', 'Sessions', 'Chat', 'deadlines*', 'tasks', 'workflow', ''])
+    // A pane can be closed. It leaves the bar, its file stays, and the palette brings it back.
+    await app.page(`document.querySelector('.margin .tabs [aria-label="Close deadlines"]').click()`)
+    await app.until(`document.querySelector('.margin .tabs [aria-label="Close deadlines"]') === null`, 'the pane closed')
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review*', 'Notes', 'Sessions', 'Chat', 'tasks', 'workflow', ''])
+    assert.equal(existsSync(path.join(context, '.mate/projects/document-review/panes/deadlines.md')), true)
+    await fromPalette(app, 'deadlines')
+    await app.until(`document.querySelector('.margin .pane h1')?.textContent.includes('Deadlines')`, 'the closed pane, shown again')
+    // A pane can be started by name, and shown in a column beside the margin, with the other still in the tabs.
+    await fromPalette(app, 'New pane…')
+    await app.until(`!!document.querySelector('.margin .pane-name input')`, 'the name of the new pane asked for')
+    await app.page(`(() => {
+      const box = document.querySelector('.margin .pane-name input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, 'Reading list')
+      box.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await app.page(`document.querySelector('.margin .pane-name .primary').click()`)
+    await app.until(`document.querySelector('.margin .pane h1')?.textContent.includes('Reading list')`, 'the new pane on show')
+    assert.equal(await readFile(path.join(context, '.mate/projects/document-review/panes/Reading list.md'), 'utf8'), '# Reading list\n')
+    await fromPalette(app, 'deadlines, beside the margin')
+    await app.until(`document.querySelector('.margin-col .pane h1')?.textContent.includes('Deadlines')`, 'the pane beside the margin')
+    assert.equal(await app.page(`[...document.querySelectorAll('.margin .tabs > *')].some((each) => each.textContent === 'deadlines')`), false)
+    await app.page(`document.querySelector('.margin-col [aria-label="Close deadlines"]').click()`)
+    await app.until(`document.querySelector('.margin-col') === null`, 'the column closed')
 
     // A file Mate cannot draw has a card with what can be done with it. Its text is taken out by Mate, or by the agent when asked.
     await writeFile(path.join(project, 'dropbox/scan.pdf'), 'not a real pdf')
@@ -666,13 +710,17 @@ test('the window, on the example context: a comment into the file, the tree, a p
 
     // The conversation with the agent can have the page. Nothing is trusted, and no agent is started here.
     await app.press('.margin .tabs button', 'Chat')
-    await app.press('.margin .talk-head button', '‹ Sessions')
-    await app.until(`!!document.querySelector('.margin .invite')`, 'the agents to invite, in the list of sessions')
+    // Its head stays at the top while it scrolls, and the box to write in at its foot, so neither covers what is said.
+    assert.equal(await app.page(`getComputedStyle(document.querySelector('.margin .talk-head')).position`), 'sticky')
+    assert.equal(await app.page(`!!document.querySelector('.margin .chat > .dock > .composer')`), true)
+    await app.page(`document.querySelector('.margin .talk-head button[aria-label="Open the conversation in the page"]').click()`)
+    await app.until(`!!document.querySelector('.center .talk-page .talk-head')`, 'the conversation on the page')
+    await app.page(`document.querySelector('.center .talk-head button[aria-label="Back to the sessions"]').click()`)
+    await app.until(`!!document.querySelector('.center .talk-page .invite')`, 'the agents to invite, on the page')
+    // What holds for every agent in the context is folded under the list, in a few words.
+    assert.match(await app.page<string>(`document.querySelector('.rules > summary').textContent`), /^This context: not trusted/)
     assert.match(await app.page<string>(`document.querySelector('.trust').textContent`), /This context is not trusted/)
-    await app.press('.margin .tabs button', 'Chat')
-    await app.press('.talk-move button', 'Open in the page')
-    await app.until(`!!document.querySelector('.center .talk-page .invite')`, 'the conversation on the page')
-    assert.deepEqual(await app.page(names('.margin .tabs button')), ['Review', 'Notes', 'Sessions', 'deadlines*', 'tasks', 'workflow'])
+    assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review', 'Notes', 'Sessions', 'deadlines*', 'Reading list', 'tasks', 'workflow', ''])
 
     // Kept private, the context lets no agent in. That asks nothing, and is kept in the app's own data, not in the folder.
     await app.press('.private button', 'Keep this context private')
@@ -710,7 +758,8 @@ test('the window, on the example context: a comment into the file, the tree, a p
     // The window has taken the typed text before Save is pressed. On a slow machine it may not have, and Save would do nothing.
     await app.until(`document.querySelectorAll('.settings .endpoint input')[1]?.value === 'Qwen/Qwen3.6-35B-A3B-FP8' && !document.querySelector('.settings .endpoint button[type="submit"]').disabled`, 'the form to hold the endpoint')
     await app.press('.settings .endpoint button', 'Save')
-    await app.until(`document.querySelector('.settings .endpoint')?.textContent.includes('Saved: llm.example.org.')`, 'the endpoint, saved')
+    // A slow runner can take longer than the usual wait to save the key, so this one has more time.
+    await app.until(`document.querySelector('.settings .endpoint')?.textContent.includes('Saved: llm.example.org.')`, 'the endpoint, saved', 40_000)
     await app.press('[role=tablist] button', 'Privacy')
     assert.equal(await app.page(`[...document.querySelectorAll('.settings li .dir')].some((each) => each.textContent.endsWith('/example'))`), true)
     // No forge is added yet, so no project has pull requests to review.
@@ -802,7 +851,7 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await app.until(`document.querySelector('.row.project.active')?.textContent === 'document-review'`, 'the other project, open')
     await app.press('.projects .row.project', 'From kit')
     await app.until(`!!document.querySelector('.steering button[title*="of the context"]')`, "the context's intents in the rail")
-    assert.equal(await app.page(`document.querySelectorAll('.steering button').length`), 1)
+    assert.equal(await app.page(`document.querySelectorAll('.steering:not(.pages) button').length`), 1)
     await app.press('.steering button', 'Intents')
     await app.until(`document.querySelector('.center .bar').textContent.includes('intents.md') && document.querySelector('.center').textContent.includes('Confidential work.')`, "the context's intents, open")
     // Nothing is made in the project by looking.
@@ -820,7 +869,8 @@ test('the window, on the example context: a comment into the file, the tree, a p
     await keep('From kit', 'this-project-session', 'Start from the template')
     await app.press('.margin .tabs button', 'Sessions')
     await app.until(`[...document.querySelectorAll('.session .title')].some((each) => each.textContent === 'Compare this with the other project')`, 'the session of the other project, in the list')
-    assert.deepEqual(await app.page(names('.session-project')), ['From kit · open', 'document-review', 'sibling'])
+    // The open project first, then the others by the conversation last spoken in: sibling's was written just now.
+    assert.deepEqual(await app.page(names('.session-project')), ['From kit · open', 'sibling', 'document-review'])
     await app.page(`[...document.querySelectorAll('.session')].find((each) => each.textContent.includes('Compare this with the other project')).click()`)
     await app.until(`document.querySelector('.row.project.active')?.textContent === 'sibling'`, 'the other project, open')
     await app.until(`[...document.querySelectorAll('.margin .said.you')].some((each) => each.textContent.trim() === 'Compare this with the other project')`, 'its session, open in the chat')

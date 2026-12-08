@@ -5,7 +5,7 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
-## [Unreleased]
+## [0.47.0] - 2026-12-08
 
 ### Added
 
@@ -30,6 +30,49 @@ then, minor versions may change behaviour.
   and for agents. Footnotes and endnotes are at its end; headers and footers are left out. Word files
   are read again once.
 - The text of a PDF or a Word file is set as a document, on a sheet.
+
+## [0.46.0] - 2026-12-07
+
+### Added
+
+- Claude takes a model and a thinking effort from the choice under the message, as Hermes and Kimi do:
+  Fable, Opus, Sonnet or Haiku, and low to max. Until you choose, it uses what the `claude` command
+  starts with. It takes nothing from your Claude Code settings, as before.
+- Panes can be managed. A right click on a pane's tab (or the ⋯ of a pane beside the margin) moves it left
+  or right, renames it, shows its file and removes it, after a question, to the Trash. The + at the end of
+  the bar starts a pane of your own. *Show Beside* puts a pane in a column of its own next to the margin,
+  and the margin widens to make room, up to 1600 pixels, so a wide screen can hold several panes. The order
+  of the panes, the closed ones and the ones beside are kept for each project. An agent is not working
+  while you do this: Mate asks you to wait.
+- *Compare…* in the bar of a document reads another document of the project beside the page, in a column
+  of its own. It is only read; comments and typing stay on the page.
+- A file you open by a click is a preview, as in VS Code: its tab is in italics and the next file you
+  open takes its place. A double click on the tab or on the file in the list keeps it, and so does typing
+  in it. Files you had open before stay as they were.
+- A pane has a cross. It closes the pane in the bar, and its file stays. A + at the end of the bar lists the
+  closed panes, and the palette shows one again. A pane an agent writes again comes back by itself.
+  Which panes are closed is kept for each project.
+
+### Changed
+
+- The window is drawn more evenly. Fewer sizes of type and of corners, boxes and radios in Mate's
+  colour, and one left edge for the words, cards and buttons of the margin. Graph and References are
+  rows in the rail, like Intents and Principles. A button among words, such as *Add a note* or *Show
+  in Finder*, is a link. The open files' tabs lost a stray box, the settings keep a width to be read
+  at, and a selection waiting for a comment is tinted green, not blue.
+- Sessions are listed by when they were last spoken in, not when they began, with the time as Mail
+  shows it. A new conversation is at the top of the Sessions tab; trust, privacy and the endpoint are
+  folded at its foot, in one line that says how they stand.
+- The chat reads more easily and no longer covers itself. Its head, with what was asked, stays at the
+  top, and the box to write in at the foot, with nothing showing under it. It follows the answer while
+  you are at the end, and stays put when you scroll up to read. Your words are on the right; code wraps
+  in the margin and a wide table scrolls. A plan waiting for you is a bar over the box, and a change
+  waiting for you is ringed in yellow, not red. Pictures and files are added from two small buttons.
+
+### Fixed
+
+- With many panes, the tabs of the margin could not be scrolled with a mouse wheel. The wheel now moves them
+  sideways.
 
 ## [0.45.0] - 2026-11-24
 
