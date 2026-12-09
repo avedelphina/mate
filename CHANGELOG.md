@@ -5,6 +5,13 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## [Unreleased]
+
+### Added
+
+- In a context you trust, Claude can use the MCP servers you have authorised in Claude, such as Krisp.
+  Your hooks stay off in those turns, so nothing of a turn goes to your memory service.
+
 ## [0.48.0] - 2026-12-08
 
 ### Added

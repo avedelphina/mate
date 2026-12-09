@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { Acp, type Ask, type Door, type Models } from './acp'
-import { AGENTS, CLAUDE_EFFORTS, CLAUDE_MODELS, SSH, agentEnvironment, isHost, isModel, sshArgs, type AgentKind } from './agents'
+import { AGENTS, CLAUDE_EFFORTS, CLAUDE_MODELS, SSH, agentEnvironment, connectorRules, isHost, isModel, sshArgs, type AgentKind } from './agents'
 import { grantAgent } from './grants'
 import { FILE_TYPES, PICTURE_TYPES, inCloudOnly, keptDisk, paneIsLocked, realInside, resolveInside } from './context'
 import { placeOf } from './contextIndex'
@@ -962,7 +962,7 @@ async function begin(
         config = path.join(folder(contextDir, project, id), 'mate-files.json')
         await writeFile(config, JSON.stringify({ mcpServers: { 'mate-files': { type: 'http', url: moves.url, headers: { Authorization: `Bearer ${moves.token}` } } } }), { mode: 0o600 })
       }
-      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config, mcpUrl: moves?.url }
+      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config, mcpUrl: moves?.url, trusted: isTrusted(contextDir), connectors: isTrusted(contextDir) && session.agent === 'claude' ? await connectorRules() : [] }
       child = session.host
         ? spawn(SSH.command, sshArgs(session.host, adapter.command, adapter.remoteArgs!(session.agentSession)), {
             env: agentEnvironment()

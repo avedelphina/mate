@@ -1682,6 +1682,18 @@ has no shell and no web. Claude is started without the settings and hooks
 of the context folder or of the reader, because a context may come from
 someone else's repository and a hook is a program.
 
+In a context the reader trusts, Claude also gets the reader's MCP servers,
+their connectors, which the reader has authorised in Claude. Those are loaded
+from the reader's user settings (`--setting-sources user`), and the reader's
+hooks are switched off (`disableAllHooks`): a hook would send the turn to a
+memory service. Claude is allowed each server by name (`mcp__NAME`), since a
+wildcard is not taken in a turn that writes, and the connectors are waited for
+before the first message (`MCP_CONNECTION_NONBLOCKING=0`), or they are missing
+from the turn. The names come from `claude mcp list`, kept for ten minutes
+(`connectorRules` in `agents.ts`). Anything a connector is sent from a turn
+leaves this computer. That is the reader's choice, by authorising the server
+and trusting the context (rule 13). In an untrusted context nothing changes.
+
 ### Where the conversation is drawn
 
 The agent's side of a project is a tab of the margin, beside the draft.

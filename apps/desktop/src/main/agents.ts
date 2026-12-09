@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -35,6 +36,10 @@ export type Turn = {
   mcpConfig?: string
   /** The address of that server, for an agent that takes its settings on the command line. Its token is in MATE_FILES_TOKEN. */
   mcpUrl?: string
+  /** A trusted context: Claude also gets the reader's MCP servers (their connectors), but not their hooks. See architecture.md. */
+  trusted?: boolean
+  /** The permission rule of each of those servers, from connectorRules. Claude asks for each one in a turn that writes. */
+  connectors?: string[]
 }
 
 /**
@@ -115,10 +120,49 @@ export const CLAUDE_MODELS = [
 /** The steps `claude --effort` takes. A shorter list than Hermes has. */
 export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
+/** The rules Claude is allowed to use in a turn: the reader's servers in a trusted context, and Mate's file tools. */
+function allowedTools(turn: Turn): string[] {
+  const rules = [...(turn.trusted ? (turn.connectors ?? []) : []), ...(turn.mcpConfig ? AGENT_TOOLS.map((tool) => `mcp__mate-files__${tool}`) : [])]
+  return rules.length ? ['--allowedTools', ...rules] : []
+}
+
+let connectorCache: { at: number; rules: string[] } | null = null
+
+/** The rule of each server in the output of `claude mcp list`: a line is `NAME: ADDRESS - STATUS`. */
+export function serverRules(output: string): string[] {
+  return output
+    .split('\n')
+    .map((line) => /^(.+?): /.exec(line)?.[1])
+    .filter((name): name is string => !!name)
+    .map((name) => `mcp__${name.replace(/[^A-Za-z0-9_-]/g, '_')}`)
+}
+
+/**
+ * A permission rule for each MCP server the reader has, as Claude names them: `mcp__` and the name with every
+ * character but a letter, digit, `_` or `-` as `_`. A wildcard is not taken in a turn that writes, so each is named.
+ * `claude mcp list` checks every server, which takes seconds: the list is kept for ten minutes.
+ */
+export function connectorRules(): Promise<string[]> {
+  if (connectorCache && Date.now() - connectorCache.at < 10 * 60_000) return Promise.resolve(connectorCache.rules)
+  return new Promise((resolve) => {
+    execFile('claude', ['mcp', 'list'], { env: agentEnvironment(), timeout: 120_000, maxBuffer: 1 << 20 }, (_error, stdout) => {
+      const rules = serverRules(String(stdout ?? ''))
+      if (rules.length) connectorCache = { at: Date.now(), rules }
+      resolve(rules)
+    })
+  })
+}
+
 export const AGENTS: Record<AgentKind, Adapter> = {
   claude: {
     label: 'Claude',
     command: 'claude',
+    // In a trusted context the connectors must be ready before the first message, or the turn is
+    // started without them.
+    async within(env, turn) {
+      if (turn.trusted) env.MCP_CONNECTION_NONBLOCKING = '0'
+      return []
+    },
     args: (turn) => [
       '-p',
       '--output-format',
@@ -128,7 +172,9 @@ export const AGENTS: Record<AgentKind, Adapter> = {
       turn.mayWrite ? 'acceptEdits' : 'plan',
       '--tools',
       'Read,Glob,Grep,Edit,Write',
-      ...(turn.mcpConfig ? ['--mcp-config', turn.mcpConfig, '--allowedTools', ...AGENT_TOOLS.map((tool) => `mcp__mate-files__${tool}`)] : []),
+      ...(turn.mcpConfig ? ['--mcp-config', turn.mcpConfig] : []),
+      // A trusted context may use the reader's servers, each by its rule. Mate's file tools are allowed by their own rules.
+      ...allowedTools(turn),
       ...(isModel(turn.model) ? ['--model', turn.model] : []),
       ...(turn.effort && CLAUDE_EFFORTS.includes(turn.effort) ? ['--effort', turn.effort] : []),
       '--add-dir',
@@ -140,10 +186,10 @@ export const AGENTS: Record<AgentKind, Adapter> = {
         ? ['--disallowedTools', ...(turn.copy ? [`Edit(/${realpathSync(turn.contextDir)}/**)`] : []), ...(turn.references ?? []).map((each) => `Edit(/${each}/**)`)]
         : []),
       // The context may come from someone else's repository. Its own settings and hooks are not run,
-      // and the reader's plugins do not see what is said here.
-      '--strict-mcp-config',
-      '--setting-sources',
-      '',
+      // and the reader's plugins do not see what is said here. In a trusted context the reader's own
+      // settings load, with their connectors, and their hooks stay off: a hook would send this turn
+      // to a memory service.
+      ...(turn.trusted ? ['--setting-sources', 'user', '--settings', '{"disableAllHooks":true}'] : ['--strict-mcp-config', '--setting-sources', '']),
       ...(turn.resume ? ['--resume', turn.resume] : [])
     ],
     read(line) {
