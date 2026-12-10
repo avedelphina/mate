@@ -357,6 +357,12 @@ marker without it is shared. See *Private comments* in
   (read-only or workspace-write) and its default tools, so it is bounded
   by that sandbox, not by a list of tools. Hermes and Kimi in a context the
   reader trusts have all their tools, including the reader's MCP servers.
+  Commands are a second yes, given in a dialog of the system, and only in a
+  trusted context: once the plan is approved, Claude gets Bash, Codex gets
+  its shell, and Kimi and Hermes run their commands without asking. Without
+  it, Claude has no Bash, Codex's shell is off, and Kimi asks before each
+  step. Hermes asks before its dangerous commands and runs ordinary ones as
+  it does in its terminal.
 - Trust is given for one folder at a time, in a dialog of the system, and
   kept outside the folder. Nothing in a context can make it trusted.
 - Files an agent reads as instructions (`AGENTS.md`, `CLAUDE.md`,

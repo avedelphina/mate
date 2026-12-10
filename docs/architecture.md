@@ -1502,6 +1502,26 @@ project, such as the context's own dropbox. A markdown file there opens
 to be read, a PDF or a Word file as its text, and anything else is shown
 in the file manager.
 
+## Commands an agent may run
+
+Running commands is a yes of its own, apart from trust: the Agent tab's
+*Allow commands* asks in a dialog of the system, and the yes is kept per
+context in `commanding.json` (`trust.ts`). It counts only while the context is
+trusted, so taking trust back turns it off with no second dialog. It is given
+for the turns after the plan is approved, as an edit is.
+
+With it, Claude gets `Bash` in `--tools`, Codex runs its shell (without it,
+`features.shell_tool` and `features.unified_exec` are off, and Codex can still
+edit files), and a Kimi or Hermes step that is a command (`execute`, and no
+choice to pick) is answered yes by `commandStep` in `agents.ts`. Kimi sends no kind for its
+shell, so its step is recognised by its title, `Bash`. Without it,
+Kimi asks before each step and Hermes asks before each dangerous command. Hermes
+runs its ordinary commands as it does in its own terminal either way: Mate
+never sees those asks, so the yes cannot reach them.
+
+A command runs with the reader's rights and can change files outside the
+folder. Mate's guard does not see those changes; the dialog says so.
+
 ## Moving and deleting by an agent
 
 `mate_rename`, `mate_move` and `mate_delete` in `mcp.ts` change a file of the

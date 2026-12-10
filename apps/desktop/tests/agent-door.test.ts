@@ -4,9 +4,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { AGENTS, serverRules, type Turn } from '../src/main/agents.ts'
+import { AGENTS, commandStep, serverRules, type Turn } from '../src/main/agents.ts'
 import { AGENT_TOOLS, grantAgent, grantOf } from '../src/main/grants.ts'
 import { callTool, type Binding } from '../src/main/mcp.ts'
+import { allowsCommands, setCommanding, setTrusted } from '../src/main/trust.ts'
 import { loadSession, sendMessage, startSession, stopAllTurns } from '../src/main/sessions.ts'
 
 test('a grant of an agent reaches only the tools that move files of its own session, and ends when revoked', async () => {
@@ -93,4 +94,37 @@ test('a trusted context gives Claude the reader\'s connectors, without their hoo
 test('the reader\'s servers are named as Claude names their tools', () => {
   const listed = 'Checking MCP server health…\n\nclaude.ai Krisp: https://mcp.krisp.ai/mcp - ✔ Connected\nplugin:design:google calendar:  (HTTP) - - Not configured\nbeacon: http://127.0.0.1:8643/mcp (HTTP) - ✘ Failed to connect\n'
   assert.deepEqual(serverRules(listed), ['mcp__claude_ai_Krisp', 'mcp__plugin_design_google_calendar', 'mcp__beacon'])
+})
+
+test('commands are off until the reader lets them run, and then Claude gets Bash, Codex gets its shell, and a command step is answered yes', async () => {
+  const base: Turn = { cwd: '/project', contextDir: '/context', resume: null, mayWrite: true }
+  const claudeTools = (turn: Turn) => AGENTS.claude.args(turn)[AGENTS.claude.args(turn).indexOf('--tools') + 1]
+  assert.equal(claudeTools(base), 'Read,Glob,Grep,Edit,Write')
+  assert.equal(claudeTools({ ...base, commands: true }), 'Read,Glob,Grep,Edit,Write,Bash')
+
+  assert.ok(AGENTS.codex.args(base).includes('features.shell_tool=false'))
+  assert.equal(AGENTS.codex.args({ ...base, commands: true }).includes('features.shell_tool=false'), false)
+
+  assert.equal(commandStep({ kind: 'execute' }, true), true)
+  assert.equal(commandStep({ kind: 'execute' }, false), false)
+  assert.equal(commandStep({ kind: 'edit' }, true), false)
+  assert.equal(commandStep({ kind: 'execute', choices: [{ id: 'a', name: 'a' }] }, true), false)
+  assert.equal(commandStep({ title: 'Bash' }, true), true, 'Kimi sends no kind for its shell')
+  assert.equal(commandStep({ title: 'Edit' }, true), false)
+  assert.equal(commandStep({ title: 'Bash' }, false), false)
+
+  // Commands count only in a context the reader trusts, and trust taken back turns them off.
+  const folder = await mkdtemp(path.join(tmpdir(), 'mate-commands-'))
+  try {
+    assert.equal(allowsCommands(folder), false)
+    setCommanding(folder, true)
+    assert.equal(allowsCommands(folder), false, 'commands without trust')
+    setTrusted(folder, true)
+    assert.equal(allowsCommands(folder), true)
+    setTrusted(folder, false)
+    assert.equal(allowsCommands(folder), false, 'commands after trust is taken back')
+    setCommanding(folder, false)
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
 })

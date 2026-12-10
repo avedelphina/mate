@@ -38,6 +38,8 @@ export type Turn = {
   mcpUrl?: string
   /** A trusted context: Claude also gets the reader's MCP servers (their connectors), but not their hooks. See architecture.md. */
   trusted?: boolean
+  /** Commands may run in this turn: the reader let them in this context, and the plan is approved. See `commandStep`. */
+  commands?: boolean
   /** The permission rule of each of those servers, from connectorRules. Claude asks for each one in a turn that writes. */
   connectors?: string[]
 }
@@ -153,6 +155,17 @@ export function connectorRules(): Promise<string[]> {
   })
 }
 
+/**
+ * Whether a step an agent asks about is a command the reader has let run without asking: Kimi and Hermes ask before
+ * their commands, and this answers yes once commands are allowed. An ask with answers to pick from is not one.
+ * Hermes marks its commands `execute`; Kimi marks none, and titles its shell `Bash`.
+ */
+export function commandStep(ask: { kind?: string; title?: string; choices?: unknown }, commands: boolean): boolean {
+  // Kimi sends no kind for its shell: its step is titled with the tool, `Bash`.
+  const execute = ask.kind === 'execute' || (ask.kind === undefined && ask.title === 'Bash')
+  return commands && execute && !ask.choices
+}
+
 export const AGENTS: Record<AgentKind, Adapter> = {
   claude: {
     label: 'Claude',
@@ -171,7 +184,8 @@ export const AGENTS: Record<AgentKind, Adapter> = {
       '--permission-mode',
       turn.mayWrite ? 'acceptEdits' : 'plan',
       '--tools',
-      'Read,Glob,Grep,Edit,Write',
+      // Bash is in the list only when the reader let commands run here, after the plan is approved.
+      turn.commands ? 'Read,Glob,Grep,Edit,Write,Bash' : 'Read,Glob,Grep,Edit,Write',
       ...(turn.mcpConfig ? ['--mcp-config', turn.mcpConfig] : []),
       // A trusted context may use the reader's servers, each by its rule. Mate's file tools are allowed by their own rules.
       ...allowedTools(turn),
@@ -212,7 +226,9 @@ export const AGENTS: Record<AgentKind, Adapter> = {
     command: 'codex',
     // The token is read from the environment, so it stays out of the process list. `exec` refuses any
     // approval it is asked for, so this server's tools are approved here: they are judged, and the sandbox is unchanged.
+    // Its shell is off unless commands are allowed: with the shell off Codex can still edit files.
     args: (turn) => [
+      ...(turn.commands ? [] : ['-c', 'features.shell_tool=false', '-c', 'features.unified_exec=false']),
       ...(turn.mcpUrl
         ? ['-c', `mcp_servers.mate-files.url=${JSON.stringify(turn.mcpUrl)}`, '-c', 'mcp_servers.mate-files.bearer_token_env_var="MATE_FILES_TOKEN"', '-c', `mcp_servers.mate-files.enabled_tools=${JSON.stringify(AGENT_TOOLS)}`, '-c', 'mcp_servers.mate-files.default_tools_approval_mode="approve"']
         : []),
