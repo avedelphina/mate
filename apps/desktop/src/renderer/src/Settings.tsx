@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { setEnterSends, useEnterSends } from './keys'
 import { MEASURES, setMeasure, useMeasure } from './measure'
+import { TEXT_SIZES, setTextSize, useTextSize } from './textSize'
 import type { AgentInfo, Settings as Held, Update } from './env'
 
 const unwrapped = (caught: unknown) => String((caught as Error)?.message ?? caught).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
@@ -86,6 +87,7 @@ export function Settings(props: { onClose: () => void }) {
   const [skillFile, setSkillFile] = useState<string | null>(null)
   const enterKey = useEnterSends()
   const width = useMeasure()
+  const size = useTextSize()
   // A forge being added: its address and a token, which is never shown back. While the forge is asked, and what it said.
   const [forge, setForge] = useState({ url: '', token: '' })
   const [forgeSaid, setForgeSaid] = useState<{ failed: boolean; text: string } | null>(null)
@@ -182,6 +184,16 @@ export function Settings(props: { onClose: () => void }) {
                 {MEASURES.map((each) => (
                   <label key={each.value} style={{ display: 'block' }}>
                     <input type="radio" name="page-width" checked={width === each.value} onChange={() => setMeasure(each.value)} /> {each.label} <span className="meta">{each.note}</span>
+                  </label>
+                ))}
+              </section>
+
+              <section>
+                <h2>Text size</h2>
+                <p className="meta">The size of the text of a page. Headings grow with it.</p>
+                {TEXT_SIZES.map((each) => (
+                  <label key={each.value} style={{ display: 'block' }}>
+                    <input type="radio" name="page-text-size" checked={size === each.value} onChange={() => setTextSize(each.value)} /> {each.label} <span className="meta">{each.px} px</span>
                   </label>
                 ))}
               </section>

@@ -7,6 +7,10 @@ then, minor versions may change behaviour.
 
 ## Unreleased
 
+### Added
+
+- Text size of a page can be set in Settings: small, medium (the default), large or largest. Headings grow with it.
+
 ### Fixed
 
 - In a narrow window, the list on the left and the margin on the right now give way, so the page has more room. A wide window keeps the widths you set.

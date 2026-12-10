@@ -263,7 +263,12 @@ input:is([type='checkbox'], [type='radio']) { width: 14px; height: 14px; margin:
 :root { --measure: 60rem; --room: 1800px; }
 :root[data-measure='comfortable'] { --measure: 44rem; }
 :root[data-measure='full'] { --measure: none; --room: none; }
-.page { max-width: var(--room); margin: 0 auto; padding: 20px 32px 96px; font: 17px/1.7 var(--read); }
+/* The size of the text is the reader's choice in Settings (textSize.ts), set on the root as data-text. */
+:root { --read-size: 17px; }
+:root[data-text='small'] { --read-size: 15px; }
+:root[data-text='large'] { --read-size: 19px; }
+:root[data-text='largest'] { --read-size: 21px; }
+.page { max-width: var(--room); margin: 0 auto; padding: 20px 32px 96px; font: var(--read-size)/1.7 var(--read); }
 .page.history { max-width: 720px; }
 .page.prose > :not(.table):not(pre):not(.plain-file):not(.diagram):not(.image-rendered):not(.rule) { max-width: var(--measure); margin-left: auto; margin-right: auto; }
 .page.prose > .table, .page.prose > pre:not(.plain), .page.prose > .diagram { max-width: 100%; margin-left: auto; margin-right: auto; }
