@@ -118,6 +118,10 @@ import {
   keepParallelIn,
   isParallel,
   setParallel,
+  allowsCommands,
+  keepCommandingIn,
+  moveCommanding,
+  setCommanding,
   privacyAllows,
   privacyRefusal,
   privateContexts,
@@ -557,6 +561,7 @@ app.whenReady().then(() => {
   keepTrustIn(path.join(app.getPath('userData'), 'trusted.json'))
   keepPrivacyIn(path.join(app.getPath('userData'), 'private.json'))
   keepParallelIn(path.join(app.getPath('userData'), 'parallel.json'))
+  keepCommandingIn(path.join(app.getPath('userData'), 'commanding.json'))
   keepReferencesIn(path.join(app.getPath('userData'), 'references.json'))
   keepCopiesIn(path.join(app.getPath('userData'), 'copies'))
   keepOpenedIn(path.join(app.getPath('userData'), 'opened.json'))
@@ -961,6 +966,7 @@ app.whenReady().then(() => {
     // Trust, privacy and the approved instruction files were given to this folder. They follow it to its new name.
     moveTrust(was, moved)
     moveParallel(was, moved)
+    moveCommanding(was, moved)
     movePrivacy(was, moved)
     moveOpened(was, moved)
     movePins(was, moved)
@@ -1704,6 +1710,35 @@ app.whenReady().then(() => {
     }
     setParallel(contextDir, yes === true)
     return isParallel(contextDir)
+  })
+
+  ipcMain.handle('commands:get', (event) => allowsCommands(requireContext(event)))
+
+  // Agents running commands is a yes of its own, given in a dialog of the system, and only in a context the reader trusts.
+  // Turning it off asks nothing.
+  ipcMain.handle('commands:set', async (event, yes: boolean) => {
+    const contextDir = requireContext(event)
+    if (yes === true) {
+      if (!isTrusted(contextDir)) throw new Error('Trust this context first: commands run only in a context you trust.')
+      const window = BrowserWindow.fromWebContents(event.sender)
+      const options = {
+        type: 'warning' as const,
+        buttons: ['Cancel', 'Allow Commands'],
+        defaultId: 0,
+        cancelId: 0,
+        message: 'Let agents run commands in this context?',
+        detail:
+          `${contextDir}\n\n` +
+          'Once you approve a plan, Claude and Codex may run commands here, and Kimi and Hermes run theirs without asking. ' +
+          'A command runs with your rights and can change files outside this folder. Mate does not see what it changes outside it.\n\n' +
+          'Hermes still runs its ordinary commands as it does now. This only lets it run the dangerous ones without asking you.\n\n' +
+          'Allow it only for a folder whose agents you trust to run commands.'
+      }
+      const { response } = await (window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options))
+      if (response !== 1) return false
+    }
+    setCommanding(contextDir, yes === true)
+    return allowsCommands(contextDir)
   })
 
   ipcMain.handle('privacy:get', (event) => isPrivate(requireContext(event)))

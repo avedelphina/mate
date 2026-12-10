@@ -449,6 +449,10 @@ export type MateApi = {
   isParallel: () => Promise<boolean>
   /** Allow it, after a system dialog, or stop allowing it. Returns the answer in force. */
   setParallel: (yes: boolean) => Promise<boolean>
+  /** Whether agents may run commands in this context: trusted, and let by the reader. */
+  isCommands: () => Promise<boolean>
+  /** Let agents run commands, after a system dialog, or stop it. Returns the answer in force. */
+  setCommands: (yes: boolean) => Promise<boolean>
   /** Save the skill that tells an agent how to work with Mate, in a folder the reader picks. Returns the file, or null. */
   saveSkill: () => Promise<string | null>
   /** The sections of the changelog the reader has not seen, or null. With `force`, those of this version. */

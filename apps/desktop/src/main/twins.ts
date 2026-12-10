@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isTwinned, twinOf } from '../shared/twin'
-import { docxToMarkdown } from './docx'
+import { docxComments, docxToMarkdown, type WordComment } from './docx'
 
 /**
  * Text twins: the text of each PDF, Word file and table of a context, taken out once and kept in
@@ -24,8 +24,9 @@ const MAX_TEXT = 2 * 1024 * 1024
 // What a twin is made with. When it changes, every twin is made again: twins made before scans
 // were read hold nothing for a scan, and their files have not changed since.
 const VERSION = '2'
-// Word files alone are made again when this is missing, so no scan is read twice for them.
-const WORD = '.docx-markdown'
+// Word files alone are made again when this is missing, so no scan is read twice for them. Word twins
+// were made before their comments were in them; this marker is missing from those, so they are made again.
+const WORD = '.docx-comments'
 
 const run = (command: string, args: string[], input?: Buffer, seconds = 60) =>
   new Promise<string>((resolve, reject) => {
@@ -116,13 +117,35 @@ print(''.join(text.parts))
  * The text of one file. `file` is a full path the caller has checked. A Mac PDF goes to the helper
  * as bytes; the other tools get an absolute path, which is never read as an option.
  */
+/**
+ * A Word file as its text, and after it the comments written in it, each with its words, its author and its
+ * replies. They are plain lines, not comment markers: a marker is the reader's shared comment, and an agent
+ * must not take a Word comment for one.
+ */
+function wordText(bytes: Buffer): string {
+  const body = docxToMarkdown(bytes)
+  let comments: WordComment[] = []
+  try {
+    comments = docxComments(bytes, body)
+  } catch {
+    // A comment part that cannot be read leaves the text as it is.
+  }
+  if (comments.length === 0) return body
+  const oneLine = (words: string) => words.replace(/\s*\n\s*/g, ' ').trim()
+  const lines = comments.flatMap((each) => [
+    `- ${each.author}${each.resolved ? ' (resolved)' : ''}, on "${oneLine(each.anchor)}": ${oneLine(each.text)}`,
+    ...each.replies.map((reply) => `  - ${reply.author}: ${oneLine(reply.text)}`)
+  ])
+  return `${body.trimEnd()}\n\n## Comments in this Word file\n\n${lines.join('\n')}\n`
+}
+
 export async function extract(file: string, helper: string): Promise<string> {
   const lower = file.toLowerCase()
   if (lower.endsWith('.xlsx')) return workbook(file)
   // A Word file keeps its headings, lists and tables. One this cannot read goes to the system's converter.
   if (lower.endsWith('.docx')) {
     try {
-      return docxToMarkdown(await readFile(file))
+      return wordText(await readFile(file))
     } catch {}
   }
   if (lower.endsWith('.csv') || lower.endsWith('.tsv')) return decoded(await readFile(file))

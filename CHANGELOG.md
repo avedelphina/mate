@@ -5,6 +5,21 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## [Unreleased]
+
+### Added
+
+- The text an agent reads for a Word file now includes its comments, with their authors, their replies and
+  whether they are resolved, after the text under *Comments in this Word file*. They are plain lines, not
+  your shared comments. Your own copy of the comments is unchanged.
+- *Allow commands* in the Agent tab lets agents run commands in a trusted context, once the plan is
+  approved. Claude gets a shell, Codex runs its shell, and Kimi and Hermes run their commands without
+  asking. It is a yes of its own, in a dialog, and it is off until you give it. Without it, Claude has
+  no shell, and Codex no longer has one either: its shell was on before, and is off until you allow
+  commands.
+- In a context you trust, Claude can use the MCP servers you have authorised in Claude, such as Krisp.
+  Your hooks stay off in those turns, so nothing of a turn goes to your memory service.
+
 ## [0.48.0] - 2026-12-08
 
 ### Added

@@ -130,6 +130,7 @@ export function Agent(props: {
   // Whether the reader trusts this context. It decides what an invited Hermes may use.
   const [trusted, setTrusted] = useState(false)
   const [together, setTogether] = useState(false)
+  const [commands, setCommands] = useState(false)
   // The folder of the project a new agent works in. Empty: the whole project.
   const [inFolder, setInFolder] = useState('')
   // Whether a new agent works on a copy of the project.
@@ -233,6 +234,7 @@ export function Agent(props: {
   useEffect(() => {
     window.mate.isTrusted().then(setTrusted, () => setTrusted(false))
     window.mate.isParallel().then(setTogether, () => setTogether(false))
+    window.mate.isCommands().then(setCommands, () => setCommands(false))
     window.mate.isPrivate().then(setKept, () => setKept(false))
     window.mate.isOpened().then(setOpened, () => setOpened(false))
     window.mate.getEndpoint().then(setEndpoint, () => setEndpoint(null))
@@ -497,8 +499,31 @@ export function Agent(props: {
           {trusted
             ? 'This context is trusted. Hermes on this computer runs here as it does in your terminal: its own tools, your connections, commands. Kimi runs here with all its tools too, and asks before each step but a read. Mate still rules on what changes in this folder, and does not see the rest. Other agents get tools for files only.'
             : 'This context is not trusted. An agent gets tools for files and nothing else, and Kimi waits.'}
-          <button onClick={() => window.mate.setTrusted(!trusted).then(setTrusted, (caught) => setError(reason(caught)))}>
+          <button
+            onClick={() =>
+              window.mate.setTrusted(!trusted).then(
+                (now) => {
+                  setTrusted(now)
+                  window.mate.isCommands().then(setCommands, () => setCommands(false))
+                },
+                (caught) => setError(reason(caught))
+              )
+            }
+          >
             {trusted ? 'Stop trusting' : 'Trust this context…'}
+          </button>
+        </p>
+        <p className="meta hint trust">
+          {commands
+            ? 'Agents may run commands here once a plan is approved. Claude and Codex run them as they would in a terminal; Kimi and Hermes run theirs without asking. Commands can change files outside this folder, and Mate does not see those.'
+            : trusted
+              ? 'Agents run no commands here, except that Hermes runs its own as it does in its terminal. Claude and Codex have no shell. Kimi asks before each step, and Hermes asks before each dangerous command.'
+              : 'Agents run no commands here. Trust this context first to allow them.'}
+          <button
+            disabled={!trusted && !commands}
+            onClick={() => window.mate.setCommands(!commands).then(setCommands, (caught) => setError(reason(caught)))}
+          >
+            {commands ? 'Stop allowing commands' : 'Allow commands…'}
           </button>
         </p>
         <p className="meta hint trust">

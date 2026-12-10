@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 import { Acp, type Ask, type Door, type Models } from './acp'
-import { AGENTS, CLAUDE_EFFORTS, CLAUDE_MODELS, SSH, agentEnvironment, isHost, isModel, sshArgs, type AgentKind } from './agents'
+import { AGENTS, CLAUDE_EFFORTS, CLAUDE_MODELS, SSH, agentEnvironment, commandStep, connectorRules, isHost, isModel, sshArgs, type AgentKind } from './agents'
 import { grantAgent } from './grants'
 import { FILE_TYPES, PICTURE_TYPES, inCloudOnly, keptDisk, paneIsLocked, realInside, resolveInside } from './context'
 import { placeOf } from './contextIndex'
@@ -15,7 +15,7 @@ import { copyOf, copyable, prepareCopy, removeCopy } from './copies'
 import { changesSince, fingerprints, insidePath, mateWrote, put, takeSnapshot, unwatch, watch, type Change, type Snapshot } from './guard'
 import { changedParts, diffLines, type DiffLine } from '../shared/diff'
 import { EFFORTS } from '../shared/effort'
-import { isParallel, isTrusted, privacyAllows, privacyRefusal } from './trust'
+import { allowsCommands, isParallel, isTrusted, privacyAllows, privacyRefusal } from './trust'
 
 /**
  * `waiting`: sent while the agent was working, and not yet given to it.
@@ -888,6 +888,8 @@ async function begin(
   }
 
   const mayWrite = session.planApproved
+  // Commands need the reader's yes in a trusted context, and the plan approved, as an edit does.
+  const commands = mayWrite && allowsCommands(contextDir)
   let answer: Message = { role: 'agent', text: '', tools: [] }
   // More than one when the reader says something mid-turn: what follows is the answer to that.
   const answers = [answer]
@@ -962,7 +964,7 @@ async function begin(
         config = path.join(folder(contextDir, project, id), 'mate-files.json')
         await writeFile(config, JSON.stringify({ mcpServers: { 'mate-files': { type: 'http', url: moves.url, headers: { Authorization: `Bearer ${moves.token}` } } } }), { mode: 0o600 })
       }
-      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config, mcpUrl: moves?.url }
+      const turn = { cwd: projectDir, contextDir, copy: session.copy === true, references: readableFolders(contextDir), resume: session.agentSession, mayWrite, model: session.model, effort: session.effort, picture: picture?.path, mcpConfig: config, mcpUrl: moves?.url, trusted: isTrusted(contextDir), commands, connectors: isTrusted(contextDir) && session.agent === 'claude' ? await connectorRules() : [] }
       child = session.host
         ? spawn(SSH.command, sshArgs(session.host, adapter.command, adapter.remoteArgs!(session.agentSession)), {
             env: agentEnvironment()
@@ -1159,6 +1161,12 @@ async function begin(
               answer.text = `${answer.text && `${answer.text.trimEnd()}\n\n`}${ask.detail.replace(/^Plan saved to: .*\n+/, '')}\n\n`
               update()
               return agent.answer(ask.id, false, adapter.planAsk.no)
+            }
+            // The reader let commands run here, and the plan is approved: a command is allowed as an edit is.
+            if (commandStep(ask, commands)) {
+              answer.tools.push(`Allowed without asking: ${ask.title}`)
+              update()
+              return agent.answer(ask.id, true)
             }
             // The reader approved the plan, and this is an edit: the guard rules on it afterwards.
             if (mayWrite && adapter.edits?.includes(ask.title)) return agent.answer(ask.id, true)

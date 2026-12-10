@@ -89,6 +89,15 @@ export const isParallel = together.has
 export const moveParallel = together.move
 export const setParallel = together.set
 
+// Commands are a second reader's yes, apart from trust: a trusted context may still not run them.
+// It counts only in a trusted context, so distrusting a folder turns it off without a second dialog.
+const commanding = listOf()
+export const keepCommandingIn = commanding.keepIn
+export const setCommanding = commanding.set
+export const moveCommanding = commanding.move
+/** Whether agents may run commands here, once the plan is approved: trusted, and let by the reader. */
+export const allowsCommands = (contextDir: string): boolean => isTrusted(contextDir) && commanding.has(contextDir)
+
 /** What an agent, or the reader trying to invite one, is told in a private context. */
 export const PRIVATE = 'This context is private. Nothing of it leaves this computer, so no agent works in it.'
 export const PRIVATE_BUT_ENDPOINT = 'This context is private. Only Hermes on your own endpoint works in it.'

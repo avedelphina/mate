@@ -182,6 +182,9 @@ contextBridge.exposeInMainWorld('mate', {
   /** What is new since the version last seen (null when nothing), or with `force`, in this version. */
   isParallel: (): Promise<boolean> => ipcRenderer.invoke('parallel:get'),
   setParallel: (yes: boolean): Promise<boolean> => ipcRenderer.invoke('parallel:set', yes),
+  /** Whether agents may run commands in this context: trusted, and let by the reader. */
+  isCommands: (): Promise<boolean> => ipcRenderer.invoke('commands:get'),
+  setCommands: (yes: boolean): Promise<boolean> => ipcRenderer.invoke('commands:set', yes),
   saveSkill: () => ipcRenderer.invoke('skill:save'),
   whatsNew: (force: boolean) => ipcRenderer.invoke('news:get', force),
   newsSeen: () => ipcRenderer.invoke('news:seen'),

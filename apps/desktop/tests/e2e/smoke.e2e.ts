@@ -720,6 +720,8 @@ test('the window, on the example context: a comment into the file, the tree, a p
     // What holds for every agent in the context is folded under the list, in a few words.
     assert.match(await app.page<string>(`document.querySelector('.rules > summary').textContent`), /^This context: not trusted/)
     assert.match(await app.page<string>(`document.querySelector('.trust').textContent`), /This context is not trusted/)
+    // Commands need trust first: the button that lets them is off until the reader trusts the context.
+    assert.equal(await app.page<boolean>(`[...document.querySelectorAll('.trust button')].find((each) => each.textContent === 'Allow commands…').disabled`), true)
     assert.deepEqual(await app.page(names('.margin .tabs > *')), ['Review', 'Notes', 'Sessions', 'deadlines*', 'Reading list', 'tasks', 'workflow', ''])
 
     // Kept private, the context lets no agent in. That asks nothing, and is kept in the app's own data, not in the folder.
