@@ -9,6 +9,9 @@ then, minor versions may change behaviour.
 
 ### Added
 
+- The text an agent reads for a Word file now includes its comments, with their authors, their replies and
+  whether they are resolved, after the text under *Comments in this Word file*. They are plain lines, not
+  your shared comments. Your own copy of the comments is unchanged.
 - In a context you trust, Claude can use the MCP servers you have authorised in Claude, such as Krisp.
   Your hooks stay off in those turns, so nothing of a turn goes to your memory service.
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { deflateRawSync } from 'node:zlib'
@@ -7,6 +7,7 @@ import test from 'node:test'
 import { docxComments, docxNews, docxToMarkdown, docxWithComments, reflow, type OutComment } from '../src/main/docx.ts'
 import { importComment, readDocument } from '../src/shared/comments.ts'
 import { extractBeside, importComments, pullIn } from '../src/main/context.ts'
+import { extract } from '../src/main/twins.ts'
 
 /** A zip of the given parts, as Word makes one: a local header and its data for each, then the central directory. */
 function zip(parts: Record<string, string>, stored = false): Buffer {
@@ -249,6 +250,24 @@ test('comments of a file made in a dropbox wait, and go with it when it is pulle
     assert.doesNotMatch(await readFile(path.join(root, 'projects/a', made), 'utf8'), /@comment/)
     const view = await pullIn(root, 'a', `projects/a/${made}`)
     assert.deepEqual(view.comments.map((each) => [each.text, each.author, each.private, view.text.slice(each.start!, each.start! + 7)]), [['Too long.', 'Ann', true, '30 days']])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the text of a Word file, which agents read, carries its comments as plain lines, and no comment marker', async () => {
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"'
+  const root = await mkdtemp(path.join(tmpdir(), 'mate-twin-docx-'))
+  try {
+    const file = path.join(root, 'policy.docx')
+    const body = `<w:p><w:commentRangeStart w:id="1"/><w:r><w:t>Pay in 30 days.</w:t></w:r><w:commentRangeEnd w:id="1"/><w:r><w:commentReference w:id="1"/></w:r></w:p>`
+    const comments = `<w:comments ${W}><w:comment w:id="1" w:author="Ann"><w:p w14:paraId="A1"><w:r><w:t>Why 30?</w:t></w:r></w:p></w:comment></w:comments>`
+    await writeFile(file, zip({ 'word/document.xml': `<w:document ${W}><w:body>${body}</w:body></w:document>`, 'word/comments.xml': comments }))
+    const text = await extract(file, '')
+    assert.match(text, /Pay in 30 days\./)
+    assert.match(text, /## Comments in this Word file/)
+    assert.match(text, /- Ann, on "Pay in 30 days\.": Why 30\?/)
+    assert.equal(text.includes('<!--'), false, 'a comment marker in the text an agent reads')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
