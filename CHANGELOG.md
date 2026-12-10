@@ -13,6 +13,7 @@ then, minor versions may change behaviour.
 
 ### Fixed
 
+- A table on a page is now as wide as the text, and grows only when its columns need it. The sheet of a Word or PDF file is as wide as its text. A short ID in a table no longer breaks at its hyphens.
 - In a narrow window, the list on the left and the margin on the right now give way, so the page has more room. A wide window keeps the widths you set.
 
 ## [0.49.0] - 2026-12-10

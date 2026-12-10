@@ -140,3 +140,11 @@ test('a mermaid block is a code block with the place of its source marked', () =
   const plain = renderMarkdown('```js\nlet x\n```\n').find((each) => 'tag' in each && each.tag === 'pre')
   assert.ok(plain && 'tag' in plain && !plain.diagram)
 })
+
+test('a short table cell with a hyphen is marked, so an ID does not wrap', () => {
+  const classes = (pieces: Piece[]): string[] =>
+    pieces.flatMap((piece) => ('tag' in piece ? [piece.className ?? '', ...classes(piece.children)] : []))
+  const text = '| ID | What |\n|---|---|\n| EP-AW-01 | ADM-P, ADM-H-P |\n| https://example.com/a/very-long/address | x |\n'
+  const cells = classes(renderMarkdown(text)).filter((each) => each.startsWith('td'))
+  assert.deepEqual(cells, ['td', 'td', 'td short', 'td short', 'td', 'td'])
+})

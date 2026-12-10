@@ -143,6 +143,8 @@ export function renderMarkdown(text: string): Piece[] {
     // Document, Task, Entity and whatever the parser adds later: no element of their own.
     if (!tag) return inside(node)
     const element: Element = { tag: tag[0], className: tag[1], children: inside(node) }
+    // A short cell with a hyphen, such as an ID, is kept on one line. A longer one, such as an address, may still wrap.
+    if (name === 'TableCell' && to - from <= 24 && source.slice(from, to).includes('-')) element.className = 'td short'
     if (name === 'Image') {
       const closing = node.getChildren('LinkMark')[1]
       const address = node.getChild('URL')
