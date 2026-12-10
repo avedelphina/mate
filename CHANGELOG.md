@@ -5,6 +5,12 @@ All notable changes to Mate are recorded here. The format follows
 uses [semantic versioning](https://semver.org/) once it reaches 1.0. Until
 then, minor versions may change behaviour.
 
+## Unreleased
+
+### Fixed
+
+- In a narrow window, the list on the left and the margin on the right now give way, so the page has more room. A wide window keeps the widths you set.
+
 ## [0.49.0] - 2026-12-10
 
 ### Added

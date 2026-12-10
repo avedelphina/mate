@@ -68,11 +68,12 @@ body { font: 13px/1.5 var(--ui); color: var(--ink); background: var(--page); -we
 
 /* Three columns, each with a bar the window can be dragged by and a part that scrolls.
    The reader sets the width of the outer two. In a narrow window they give way before the page does. */
-.app { display: grid; grid-template-columns: minmax(180px, var(--rail-w, 240px)) minmax(320px, 1fr) minmax(280px, var(--margin-w, 360px)); height: 100%; }
+/* The caps (17vw, 26vw) are what a 1280 px window gives up; a 2560 px one keeps the widths the reader set. */
+.app { display: grid; grid-template-columns: minmax(180px, min(var(--rail-w, 240px), 17vw)) minmax(320px, 1fr) minmax(280px, min(var(--margin-w, 360px), 26vw)); height: 100%; }
 /* The settings are about the app, not the context: they have the whole window, with no rail and no margin beside them. */
 .app.full { grid-template-columns: minmax(0, 1fr); }
 /* A second document beside the page: the page and it share what the rail and the margin leave. */
-.app.comparing { grid-template-columns: minmax(180px, var(--rail-w, 240px)) minmax(320px, 1fr) minmax(320px, 1fr) minmax(280px, var(--margin-w, 360px)); }
+.app.comparing { grid-template-columns: minmax(180px, min(var(--rail-w, 240px), 17vw)) minmax(320px, 1fr) minmax(320px, 1fr) minmax(280px, min(var(--margin-w, 360px), 26vw)); }
 .compare-col .bar .title { flex: 1; }
 .app.full > .rail, .app.full > .margin { display: none; }
 /* On a Mac the window buttons are where the rail was. Its bar made room for them, so this one does. */
